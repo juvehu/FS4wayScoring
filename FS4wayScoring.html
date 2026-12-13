@@ -168,6 +168,24 @@ button.bt{border:1px solid var(--line);background:transparent;border-radius:10px
 button.bt.on{border-color:var(--warn);color:var(--warn);background:var(--warn-soft)}
 button.bt:disabled{cursor:not-allowed;opacity:.5}
 .overlay.bustmode{background:rgba(154,69,5,.8)}
+.overlay.replaymode{background:rgba(10,106,112,.75)}
+.hud{position:absolute;right:12px;top:12px;min-width:150px;background:rgba(0,0,0,.6);color:#fff;border-radius:6px;padding:8px 14px 9px;pointer-events:none;font-family:var(--f-mono);text-align:right;font-variant-numeric:tabular-nums;transition:box-shadow .15s}
+.hud .sc{font-size:2.6rem;font-weight:500;line-height:1.05}
+.hud .sc small{font-size:.75rem;opacity:.75;margin-left:6px;letter-spacing:.06em}
+.hud .pb{font-size:.82rem;opacity:.9}
+.hud .pb .bz{color:#ffb27a}
+.hud .lp{font-family:var(--f-body);font-size:.85rem;margin-top:3px;white-space:nowrap;max-width:280px;overflow:hidden;text-overflow:ellipsis;margin-left:auto}
+.hud .lp.bust{color:#ffb27a;text-decoration:line-through}
+.hud .tm{font-size:.72rem;opacity:.75;margin-top:2px;letter-spacing:.04em}
+.hud.pt{box-shadow:0 0 0 3px #45d0a0}
+.hud.bz{box-shadow:0 0 0 3px #f0a35e}
+.stage:fullscreen{border-radius:0;background:#000}
+.stage:fullscreen video{max-height:100vh;height:100vh;width:100vw;object-fit:contain}
+.stage:fullscreen .overlay{font-size:2.2rem}
+.stage:fullscreen .hud{right:24px;top:24px;padding:12px 20px}
+.stage:fullscreen .hud .sc{font-size:4.2rem}
+.stage:fullscreen .hud .pb{font-size:1.1rem}
+.stage:fullscreen .hud .lp{font-size:1.15rem;max-width:420px}
 .overlay .tgt{display:block;font-size:.85rem;margin-top:2px}
 tr.avg td{font-weight:600;border-top:1px solid var(--line)}
 tr.clickable{cursor:pointer}
@@ -245,6 +263,10 @@ tr.clickable:hover td{background:var(--accent-soft)}
           <button class="btn primary" id="startBtn" type="button" disabled>Start scoring</button>
           <button class="btn alt" id="bustBtn" type="button" disabled>Check busts</button>
         </div>
+        <div class="btnrow">
+          <button class="btn" id="replayBtn" type="button" disabled>Replay scored</button>
+          <button class="btn" id="fsBtn" type="button" disabled>Full screen <span class="kbd">F</span></button>
+        </div>
         <p class="hint" id="startHint"></p>
       </div>
     </details>
@@ -266,6 +288,7 @@ tr.clickable:hover td{background:var(--accent-soft)}
         <div class="drop" id="drop"><strong id="dropTitle">Drop round videos here</strong><span id="dropSub">or click to choose · MP4, MOV, WebM (whatever your browser can play) · up to 10 rounds</span></div>
         <div class="overlay" id="overlay" hidden>0.00 s</div>
         <div class="flash" id="flash"></div>
+        <div class="hud" id="hud" hidden></div>
         <div class="drop-over">Drop to add these videos</div>
       </div>
       <div class="progress" aria-hidden="true"><div id="progBar"></div></div>
@@ -729,7 +752,15 @@ function flashOn(warn,msg){
 
 window.addEventListener('keydown',e=>{
   if(!run) return;
-  if(e.key==='Escape'){ e.preventDefault(); abortRun(true); setScoreAlert('Run cancelled; the round is back as it was before.','info'); return; }
+  if(e.key==='Escape'){
+    if(document.fullscreenElement) return;   // first Esc leaves full screen (browser handles it)
+    e.preventDefault(); const wasReplay=run.mode==='replay'; abortRun(true);
+    setScoreAlert(wasReplay?'Replay stopped.':'Run cancelled; the round is back as it was before.','info'); return; }
+  if(run.mode==='replay'){
+    if(e.key===' '){ e.preventDefault(); if(video.paused){ run.paused=false; video.play(); } else { run.paused=true; video.pause(); } }
+    else if(e.key==='Enter'||e.code==='NumpadEnter') e.preventDefault();
+    return;
+  }
   if(e.key!=='Enter' && e.code!=='NumpadEnter') return;
   e.preventDefault(); e.stopPropagation();
   if(e.repeat) return;
@@ -741,6 +772,12 @@ function finish(reason){
   const r=cur(); if(!run||!r) return;
   const mode=run.mode, phase=run.phase;
   run=null; stopLoop(); video.pause();
+  if(mode==='replay'){
+    video.controls=true; lastAutoPos=video.currentTime; renderAll();
+    const sh=Engine.buildSheet(drawOf(r).tokens,r.presses,r.busts);
+    setScoreAlert(`R${roundNo(r)}: replay finished · score <b>${sh.score}</b> (${sh.points} point${sh.points===1?'':'s'} − ${sh.busts} bust${sh.busts===1?'':'s'}).`,'ok');
+    return;
+  }
   if(mode==='score'){
     r.endReason = (phase==='armed') ? null : reason;
     if(phase==='armed'){ r.presses=[]; }
@@ -770,12 +807,70 @@ function startLoop(){ stopLoop(); const tick=()=>{ loopTick(); if(run) raf=reque
 function stopLoop(){ if(raf) cancelAnimationFrame(raf); raf=0; }
 function loopTick(){
   const r=cur(); if(!run||!r) return;
+  if(run.mode==='replay'){
+    if(video.ended || video.currentTime>=run.end-0.01){ finish('ended'); return; }
+    renderLive(); return;
+  }
   if(run.phase==='running' && r.presses.length && video.currentTime - r.presses[0] >= WORKING_TIME){ finish('time'); return; }
   if(video.ended || (r.trimOut!=null && video.currentTime>=r.trimOut-0.01)){ finish('ended'); return; }
   renderLive();
 }
 video.addEventListener('ended',()=>{ if(run) finish('ended'); });
-video.addEventListener('pause',()=>{ if(run && !video.ended && !video.seeking) video.play().catch(()=>{}); });
+video.addEventListener('pause',()=>{ if(run && !(run.mode==='replay'&&run.paused) && !video.ended && !video.seeking) video.play().catch(()=>{}); });
+
+/* ---------- replay of a scored round with score HUD ---------- */
+const replayBtn=$('replayBtn'), fsBtn=$('fsBtn'), hud=$('hud');
+function replayRange(r){
+  const t0=r.presses[0];
+  const a = r.trimIn!=null ? r.trimIn : Math.max(0, r.startPos!=null?r.startPos:t0-3);
+  const b = r.trimOut!=null ? Math.min(r.trimOut,video.duration) : Math.min(video.duration, t0+WORKING_TIME+3);
+  return [a,b];
+}
+function startReplay(){
+  const r=cur(); if(replayBtn.disabled||!r) return;
+  const snap=run?run.snapshot:snapshot(r);
+  if(run) abortRun(false);
+  const [a,b]=replayRange(r);
+  run={mode:'replay',phase:'running',snapshot:snap,end:b,lastK:-1,paused:false};
+  setScoreAlert(''); blurAll(); showTab('s-score');
+  playFrom(a); startLoop(); renderAll();
+}
+replayBtn.addEventListener('click',startReplay);
+function toggleFullscreen(){
+  if(document.fullscreenElement) document.exitFullscreen().catch(()=>{});
+  else if(videoLoaded && stage.requestFullscreen) stage.requestFullscreen().catch(err=>setScoreAlert('Full screen was refused: '+esc(err.message),'info'));
+}
+fsBtn.addEventListener('click',()=>{ toggleFullscreen(); fsBtn.blur(); });
+window.addEventListener('keydown',e=>{
+  if(e.ctrlKey||e.metaKey||e.altKey||e.key.toLowerCase()!=='f') return;
+  if(run && run.mode!=='replay') return;   // never steal keys from scoring
+  const t=e.target; if(t&&(t.tagName==='INPUT'||t.tagName==='TEXTAREA'||t.isContentEditable)) return;
+  e.preventDefault(); toggleFullscreen();
+});
+document.addEventListener('fullscreenchange',()=>{ fsBtn.firstChild.textContent = document.fullscreenElement?'Exit full screen ':'Full screen '; });
+function renderHud(r,sh){
+  const on = !!(run && run.mode==='replay' && r);
+  hud.hidden=!on; if(!on){ hud.classList.remove('pt','bz'); return; }
+  const t=video.currentTime, t0=r.presses[0];
+  let k=0; for(let i=1;i<r.presses.length;i++){ if(r.presses[i]<=t) k=i; else break; }
+  const rows=sh.rows.slice(1,k+1), pts=rows.length, bz=rows.filter(x=>x.bust).length;
+  if(k!==run.lastK){
+    if(run.lastK>=0 && k>run.lastK){
+      const bust=sh.rows[k]&&sh.rows[k].bust;
+      hud.classList.remove('pt','bz'); void hud.offsetWidth; hud.classList.add(bust?'bz':'pt');
+      clearTimeout(hud._t); hud._t=setTimeout(()=>hud.classList.remove('pt','bz'),450);
+    }
+    run.lastK=k;
+  }
+  const wt=t-t0;
+  const last=k? sh.rows[k] : null;
+  const state = t<t0 ? `exit in ${fmt(t0-t)} s` : (wt>=WORKING_TIME ? 'TIME · 35.00 s' : `${fmt(wt)} s`);
+  hud.innerHTML = `<div class="sc">${pts-bz}<small>SCORE</small></div>
+    <div class="pb">${pts} pt${pts===1?'':'s'} · <span class="${bz?'bz':''}">${bz} bust${bz===1?'':'s'}</span></div>
+    ${last?`<div class="lp${last.bust?' bust':''}">#${k} ${esc(last.label)} · ${esc(last.formation)}</div>`:''}
+    <div class="tm">${state}${run.paused?' · paused':''}</div>`;
+  highlightLog(k);
+}
 
 /* ---------- trim (non-destructive in/out points per round) ---------- */
 const MIN_TRIM=1;
@@ -879,12 +974,14 @@ function renderLive(){
   overlay.hidden = !(r && videoLoaded && (run || r.presses.length));
   overlay.classList.toggle('frozen',frozen);
   overlay.classList.toggle('bustmode',!!run&&run.mode==='bust');
+  overlay.classList.toggle('replaymode',!!run&&run.mode==='replay');
+  if(r && sh) renderHud(r,sh); else hud.hidden=true;
   let tgt='';
   if(run&&run.mode==='bust'&&r){
     const k=Engine.pointAt(r.presses,video.currentTime);
     tgt = k? `<span class="tgt">Enter marks #${k} ${esc(sh.rows[k].label)}${r.busts.includes(k)?' · BUST':''}</span>` : '<span class="tgt">waiting for first point</span>';
   }
-  overlay.innerHTML = wt==null ? `—.— s<small>${run&&run.mode==='score'?'waiting for exit':''}</small>` : `${fmt(wt)} s<small>${frozen?'frozen · time':(run&&run.mode==='bust'?'bust check':`${sh.points} pts`)}</small>${tgt}`;
+  overlay.innerHTML = wt==null ? `—.— s<small>${run&&run.mode==='score'?'waiting for exit':''}</small>` : `${fmt(wt)} s<small>${frozen?'frozen · time':(run&&run.mode==='bust'?'bust check':(run&&run.mode==='replay'?'replay':`${sh.points} pts`))}</small>${tgt}`;
   $('progBar').style.width = wt==null?'0':(100*wt/WORKING_TIME)+'%';
   $('tTime').textContent = wt==null?'—':fmt(wt)+' s';
   $('tTimeS').textContent = wt==null ? 'of 35.00 s' : `${fmt(WORKING_TIME-wt)} s left`;
@@ -908,12 +1005,17 @@ function renderAll(){
   bustBtn.disabled = !(r && videoLoaded && isScored(r) && !(run&&run.mode==='score'));
   bustBtn.textContent = (run&&run.mode==='bust') ? 'Restart check' : (r&&r.checked ? 'Re-check busts' : 'Check busts');
   bustBtn.classList.toggle('running',!!run&&run.mode==='bust');
+  replayBtn.disabled = !(r && videoLoaded && isScored(r) && !(run&&run.mode!=='replay'));
+  replayBtn.textContent = (run&&run.mode==='replay') ? 'Restart replay' : 'Replay scored';
+  replayBtn.classList.toggle('running',!!run&&run.mode==='replay');
+  fsBtn.disabled = !videoLoaded;
   let hint;
   if(!rounds.length) hint='Add round videos first.';
   else if(!r) hint='Select a round in the list.';
   else if(!r.file) hint='Drop this round’s video file again to continue.';
   else if(!drawOk) hint='Enter a valid draw for this round.';
   else if(run&&run.mode==='score') hint='<span class="kbd">Enter</span> at exit, then at each scoring formation. <span class="kbd">Esc</span> cancels and restores the round.';
+  else if(run&&run.mode==='replay') hint='Replaying the trimmed section with the live score in the top-right corner. <span class="kbd">Space</span> pauses, <span class="kbd">F</span> toggles full screen, <span class="kbd">Esc</span> stops.';
   else if(run&&run.mode==='bust') hint='Each <span class="kbd">Enter</span> marks the point currently shown (the last scored one) as a bust; press again on the same point to clear it. <span class="kbd">Esc</span> cancels.';
   else if(!r.presses.length) hint='Trim first if you like: set the trim start a few seconds before exit (<span class="kbd">I</span>) and the end after the round (<span class="kbd">O</span>). Start scoring plays from the trim start. Press <span class="kbd">Enter</span> at exit, then at each scoring formation.';
   else hint='Check busts replays the round from just before exit; mark each busted point with <span class="kbd">Enter</span>. Re-score clears points and busts (scrub first to change the start).';
@@ -921,7 +1023,7 @@ function renderAll(){
   // head + tiles
   const R=r?`R${roundNo(r)}`:'';
   $('scoreTitle').textContent = r ? `${R} · ${r.draw?r.draw.toUpperCase():'no draw'}` : 'Round video';
-  const phaseText = run ? (run.mode==='bust'?'Bust check':(run.phase==='armed'?'Scoring · waiting for exit':'Scoring')) : (!r?'No round':(!videoLoaded?(r.file?'Loading…':'Video missing'):(isScored(r)?(r.checked?'Scored · bust-checked':'Scored'):'Ready')));
+  const phaseText = run ? (run.mode==='replay'?'Replay':run.mode==='bust'?'Bust check':(run.phase==='armed'?'Scoring · waiting for exit':'Scoring')) : (!r?'No round':(!videoLoaded?(r.file?'Loading…':'Video missing'):(isScored(r)?(r.checked?'Scored · bust-checked':'Scored'):'Ready')));
   $('phaseLabel').textContent = phaseText + (videoLoaded?` · ${speed}×`:'');
   const sh=r?Engine.buildSheet(drawOf(r).tokens,r.presses,r.busts):{points:0,busts:0,score:0,rows:[]};
   $('tPts').textContent = sh.score;
