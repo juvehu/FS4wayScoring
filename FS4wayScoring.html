@@ -171,6 +171,20 @@ button.bt:disabled{cursor:not-allowed;opacity:.5}
 .overlay .tgt{display:block;font-size:.85rem;margin-top:2px}
 tr.avg td{font-weight:600;border-top:1px solid var(--line)}
 tr.clickable{cursor:pointer}
+.trimbar{border:1px solid var(--line);border-radius:6px;padding:10px 12px;display:flex;flex-direction:column;gap:8px}
+.trim-head{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
+.trim-read{margin-left:auto;font-family:var(--f-mono);font-size:.78rem;color:var(--muted);font-variant-numeric:tabular-nums}
+.trim-read b{color:var(--ink);font-weight:500}
+.ttrack{position:relative;height:30px;background:var(--grid);border-radius:4px;cursor:pointer;touch-action:none;margin:0 7px}
+.tkeep{position:absolute;top:0;bottom:0;background:var(--accent-soft);border-top:2px solid var(--accent);border-bottom:2px solid var(--accent)}
+.twork{position:absolute;top:8px;bottom:8px;background:var(--ch1);opacity:.35;border-radius:2px;pointer-events:none}
+.tph{position:absolute;top:-3px;bottom:-3px;width:2px;margin-left:-1px;background:var(--ink);pointer-events:none}
+.th{position:absolute;top:-4px;bottom:-4px;width:14px;margin-left:-7px;background:var(--accent);border-radius:3px;cursor:ew-resize;box-shadow:0 1px 2px rgba(0,0,0,.3)}
+.th::after{content:'';position:absolute;left:5px;right:5px;top:9px;bottom:9px;border-left:1px solid var(--panel);border-right:1px solid var(--panel)}
+.trimbar.locked .th{cursor:not-allowed;opacity:.5}
+.trimbar.locked .trim-btns button{pointer-events:none;opacity:.45}
+.trim-btns{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.trim-sep{flex:0 0 10px}
 h3.sub{font-family:var(--f-display);font-weight:600;font-size:.98rem;margin:6px 0 -4px}
 .bar{display:inline-block;vertical-align:middle;height:8px;border-radius:2px;background:var(--ch4);margin-right:8px;opacity:.75}
 .bar.bust{background:var(--warn)}
@@ -255,6 +269,28 @@ tr.clickable:hover td{background:var(--accent-soft)}
         <div class="drop-over">Drop to add these videos</div>
       </div>
       <div class="progress" aria-hidden="true"><div id="progBar"></div></div>
+      <div class="trimbar" id="trimBar" hidden>
+        <div class="trim-head"><h4>Trim</h4><span class="trim-read" id="trimRead"></span></div>
+        <div class="ttrack" id="tTrack" title="Click to move the playhead; drag the handles to trim">
+          <div class="tkeep" id="tKeep"></div>
+          <div class="twork" id="tWork" hidden></div>
+          <div class="tph" id="tPh"></div>
+          <div class="th in" id="thIn" data-h="in" title="Trim start (drag)"></div>
+          <div class="th out" id="thOut" data-h="out" title="Trim end (drag)"></div>
+        </div>
+        <div class="trim-btns">
+          <button class="btn small" type="button" data-step="-1">−1 s</button>
+          <button class="btn small" type="button" data-step="-0.1">−0.1 s</button>
+          <button class="btn small" type="button" id="trimPlay">Play</button>
+          <button class="btn small" type="button" data-step="0.1">+0.1 s</button>
+          <button class="btn small" type="button" data-step="1">+1 s</button>
+          <span class="trim-sep"></span>
+          <button class="btn small" type="button" id="setIn">Set start here <span class="kbd">I</span></button>
+          <button class="btn small" type="button" id="setOut">Set end here <span class="kbd">O</span></button>
+          <button class="btn small" type="button" id="trimPreview">Preview trimmed</button>
+          <button class="btn small" type="button" id="trimReset">Reset trim</button>
+        </div>
+      </div>
       <div class="tiles">
         <div class="tile"><h4>Working time</h4><div class="v" id="tTime">—</div><div class="s" id="tTimeS">of 35.00 s</div></div>
         <div class="tile"><h4>Score</h4><div class="v" id="tPts">0</div><div class="s" id="tPtsS">points − busts</div></div>
@@ -409,7 +445,7 @@ const running=()=>!!run;
 
 function save(){
   try{ localStorage.setItem(LS, JSON.stringify({
-    rounds:rounds.map(r=>({id:r.id,name:r.name,size:r.size,draw:r.draw,startPos:r.startPos,presses:r.presses,busts:r.busts,endReason:r.endReason,checked:r.checked})),
+    rounds:rounds.map(r=>({id:r.id,name:r.name,size:r.size,draw:r.draw,startPos:r.startPos,trimIn:r.trimIn,trimOut:r.trimOut,presses:r.presses,busts:r.busts,endReason:r.endReason,checked:r.checked})),
     curId, speed, tab:currentTab, open:openState })); }catch(e){}
 }
 function load(){ try{ return JSON.parse(localStorage.getItem(LS)||'{}'); }catch(e){ return {}; } }
@@ -451,7 +487,7 @@ function renderRounds(){
     const d=r.draw?esc(r.draw.toUpperCase()):'<span style="color:var(--warn)">no draw</span>';
     return `<div class="rrow${r.id===curId?' sel':''}" data-id="${r.id}" role="button" tabindex="0" title="${esc(r.name)}">
       <span class="rn">R${i+1}</span>
-      <span class="rd">${d}<small>${statusPill(r)} ${r.file?'':'<b style="color:var(--warn)">video missing</b> · '}${esc(r.name)}</small></span>
+      <span class="rd">${d}<small>${statusPill(r)} ${r.file?'':'<b style="color:var(--warn)">video missing</b> · '}${(r.trimIn!=null||r.trimOut!=null)?'trimmed · ':''}${esc(r.name)}</small></span>
       <span class="rs">${isScored(r)?sh.score:''}</span>
       <span class="rb"><button data-act="up" title="Move up" ${i===0?'disabled':''}>↑</button><button data-act="down" title="Move down" ${i===rounds.length-1?'disabled':''}>↓</button><button data-act="del" title="Remove round">✕</button></span>
     </div>`;
@@ -507,7 +543,7 @@ function addFiles(list){
     const dup=rounds.find(r=>r.file && r.name===f.name && r.size===f.size);
     if(dup){ notes.push(`“${esc(f.name)}” is already loaded as R${roundNo(dup)}.`); continue; }
     if(rounds.length>=MAX_ROUNDS){ notes.push(`Only ${MAX_ROUNDS} rounds are allowed; “${esc(f.name)}” was not added.`); continue; }
-    const r={id:uid(),name:f.name,size:f.size,draw:Engine.drawFromFilename(f.name),startPos:null,presses:[],busts:[],endReason:null,checked:false,file:f,url:null};
+    const r={id:uid(),name:f.name,size:f.size,draw:Engine.drawFromFilename(f.name),startPos:null,trimIn:null,trimOut:null,presses:[],busts:[],endReason:null,checked:false,file:f,url:null};
     rounds.push(r); firstNew=firstNew||r;
   }
   save();
@@ -537,7 +573,7 @@ video.addEventListener('loadedmetadata',()=>{
   const r=cur(); if(!r) return;
   videoLoaded=true; video.hidden=false; drop.hidden=true; video.controls=true; video.playbackRate=speed;
   if(loadAttempt>0 && !run) setScoreAlert('');
-  const p = r.startPos!=null ? r.startPos : 0;
+  const p = r.trimIn!=null ? r.trimIn : (r.startPos!=null ? r.startPos : 0);
   if(p>0){ video.currentTime=p; }
   lastAutoPos=p;
   renderAll();
@@ -638,8 +674,13 @@ function startScoring(){
   const restarting=!!run, snap=run?run.snapshot:snapshot(r);
   if(run) abortRun(false);
   // Start position: where the user has put the video, unless it is still where the tool left it
-  const userMoved = !restarting && (lastAutoPos==null || Math.abs(video.currentTime-lastAutoPos)>0.05);
-  if(r.startPos==null || userMoved) r.startPos=video.currentTime;
+  // With a trim set, scoring always starts at the trim start
+  if(r.trimIn!=null) r.startPos=r.trimIn;
+  else{
+    const userMoved = !restarting && (lastAutoPos==null || Math.abs(video.currentTime-lastAutoPos)>0.05);
+    if(r.startPos==null || userMoved) r.startPos=video.currentTime;
+    if(r.trimOut!=null && r.startPos>=r.trimOut-0.5) r.startPos=0;
+  }
   run={mode:'score',phase:'armed',snapshot:snap};
   r.presses=[]; r.busts=[]; r.endReason=null; r.checked=false;
   setScoreAlert(''); blurAll(); showTab('s-score');
@@ -652,7 +693,7 @@ function startBustCheck(){
   run={mode:'bust',phase:'running',snapshot:snap};
   r.busts=[]; r.checked=false;
   setScoreAlert(''); blurAll(); showTab('s-score');
-  playFrom(Math.max(r.startPos||0, r.presses[0]-2));
+  playFrom(Math.max(r.trimIn||0, r.startPos||0, r.presses[0]-2));
   startLoop(); save(); renderAll();
 }
 function abortRun(restore){
@@ -716,9 +757,9 @@ function finish(reason){
   const sh=Engine.buildSheet(drawOf(r).tokens,r.presses,r.busts);
   const R=`R${roundNo(r)}`;
   if(mode==='score'){
-    if(phase==='armed') setScoreAlert('The video ended before exit was marked. Scrub to before exit and press Start scoring again.');
-    else if(reason==='time') setScoreAlert(`${R}: working time over at 35.00 s. <b>${sh.points}</b> points. Next: press <b>Check busts</b> to mark busts, or pick another round. <button class="btn small" data-go="s-sheet" type="button">Open round sheet</button>`,'ok');
-    else setScoreAlert(`${R}: the video ended ${fmt(video.duration-r.presses[0])} s after exit, before 35 s of working time. Score covers the visible part: <b>${sh.points}</b> points. <button class="btn small" data-go="s-sheet" type="button">Open round sheet</button>`);
+    if(phase==='armed') setScoreAlert('The video (or its trim end) was reached before exit was marked. Move the trim start to before exit and press Start scoring again.');
+    else if(reason==='time') setScoreAlert(`${R}: working time over at 35.00 s. <b>${sh.points}</b> point${sh.points===1?'':'s'}. Next: press <b>Check busts</b> to mark busts, or pick another round. <button class="btn small" data-go="s-sheet" type="button">Open round sheet</button>`,'ok');
+    else setScoreAlert(`${R}: the ${r.trimOut!=null&&r.trimOut<video.duration-0.05?'trimmed video':'video'} ended ${fmt(Math.min(video.duration,r.trimOut!=null?r.trimOut:Infinity)-r.presses[0])} s after exit, before 35 s of working time. Score covers the visible part: <b>${sh.points}</b> point${sh.points===1?'':'s'}. <button class="btn small" data-go="s-sheet" type="button">Open round sheet</button>`);
   }else{
     setScoreAlert(`${R}: bust check done. ${sh.busts} bust${sh.busts===1?'':'s'} marked · score <b>${sh.score}</b> (${sh.points} − ${sh.busts}). <button class="btn small" data-go="s-sheet" type="button">Open round sheet</button> <button class="btn small" data-go="s-summary" type="button">Summary</button>`,'ok');
   }
@@ -730,11 +771,96 @@ function stopLoop(){ if(raf) cancelAnimationFrame(raf); raf=0; }
 function loopTick(){
   const r=cur(); if(!run||!r) return;
   if(run.phase==='running' && r.presses.length && video.currentTime - r.presses[0] >= WORKING_TIME){ finish('time'); return; }
-  if(video.ended){ finish('ended'); return; }
+  if(video.ended || (r.trimOut!=null && video.currentTime>=r.trimOut-0.01)){ finish('ended'); return; }
   renderLive();
 }
 video.addEventListener('ended',()=>{ if(run) finish('ended'); });
 video.addEventListener('pause',()=>{ if(run && !video.ended && !video.seeking) video.play().catch(()=>{}); });
+
+/* ---------- trim (non-destructive in/out points per round) ---------- */
+const MIN_TRIM=1;
+const tIn=r=>r&&r.trimIn!=null?r.trimIn:0;
+const tOut=r=>r&&r.trimOut!=null?Math.min(r.trimOut,video.duration||r.trimOut):(video.duration||0);
+const trimmed=r=>!!r&&(r.trimIn!=null||r.trimOut!=null);
+function trimEditable(){ return !run && videoLoaded && !!cur() && isFinite(video.duration) && video.duration>0; }
+function setTrim(which,t,seek){
+  const r=cur(); if(!r||!trimEditable()) return;
+  const D=video.duration; t=Math.max(0,Math.min(D,t));
+  if(which==='in'){
+    if(t>tOut(r)-MIN_TRIM){ r.trimOut=null; }
+    r.trimIn = t<0.005 ? null : t;
+  }else{
+    if(t<tIn(r)+MIN_TRIM){ r.trimIn=null; }
+    r.trimOut = t>D-0.005 ? null : t;
+  }
+  if(seek) seekTo(t);
+  save(); renderTrim(); renderRounds();
+  if(r.presses.length){
+    const end=r.presses[r.presses.length-1];
+    if(tIn(r)>r.presses[0] || tOut(r)<Math.min(end,r.presses[0]+WORKING_TIME)) setScoreAlert('The trim now cuts into the part of this round that was scored. The scores are unchanged; press Re-score if you want to score it again within the new trim.','info');
+  }
+}
+function seekTo(t){ if(typeof video.fastSeek==='function' && draggingTrim) video.fastSeek(t); else video.currentTime=t; }
+function renderTrim(){
+  const r=cur(), bar=$('trimBar');
+  const show = !!r && videoLoaded && isFinite(video.duration) && video.duration>0;
+  bar.hidden=!show; if(!show) return;
+  bar.classList.toggle('locked',!!run);
+  const D=video.duration, a=tIn(r), b=tOut(r), pct=t=>(100*t/D)+'%';
+  $('thIn').style.left=pct(a); $('thOut').style.left=pct(b);
+  $('tKeep').style.left=pct(a); $('tKeep').style.width=(100*(b-a)/D)+'%';
+  const w=$('tWork');
+  if(r.presses.length){ w.hidden=false; w.style.left=pct(r.presses[0]); w.style.width=(100*Math.min(WORKING_TIME,D-r.presses[0])/D)+'%'; w.title='Working time of the scored round'; } else w.hidden=true;
+  renderPlayhead();
+  $('trimRead').innerHTML = `start <b>${fmtVT(a)}</b> · end <b>${fmtVT(b)}</b> · length <b>${fmt(b-a)} s</b>${trimmed(r)?'':' (untrimmed)'}`;
+  $('trimPlay').textContent = video.paused?'Play':'Pause';
+}
+function renderPlayhead(){ if(!videoLoaded||!isFinite(video.duration)) return; $('tPh').style.left=(100*video.currentTime/video.duration)+'%'; }
+// drag handles / click track
+let draggingTrim=null;
+const track=$('tTrack');
+function trackTime(e){ const b=track.getBoundingClientRect(); return Math.max(0,Math.min(1,(e.clientX-b.left)/b.width))*video.duration; }
+track.addEventListener('pointerdown',e=>{
+  if(!trimEditable()) return;
+  e.preventDefault();
+  const h=e.target.closest('.th');
+  if(h){ draggingTrim=h.dataset.h; track.setPointerCapture(e.pointerId); video.pause(); }
+  else{ seekTo(trackTime(e)); renderPlayhead(); }
+});
+track.addEventListener('pointermove',e=>{ if(!draggingTrim) return; setTrim(draggingTrim,trackTime(e),true); });
+const endDrag=e=>{ if(!draggingTrim) return; draggingTrim=null; try{track.releasePointerCapture(e.pointerId);}catch(_){} video.currentTime=video.currentTime; save(); };
+track.addEventListener('pointerup',endDrag); track.addEventListener('pointercancel',endDrag);
+// buttons
+document.querySelectorAll('[data-step]').forEach(b=>b.addEventListener('click',()=>{ if(!trimEditable()) return; video.pause(); video.currentTime=Math.max(0,Math.min(video.duration,video.currentTime+parseFloat(b.dataset.step))); }));
+$('trimPlay').addEventListener('click',()=>{ if(!trimEditable()) return; if(video.paused){ if(video.currentTime>=tOut(cur())-0.02) video.currentTime=tIn(cur()); video.play(); } else video.pause(); });
+$('setIn').addEventListener('click',()=>setTrim('in',video.currentTime,false));
+$('setOut').addEventListener('click',()=>setTrim('out',video.currentTime,false));
+$('trimPreview').addEventListener('click',()=>{ if(!trimEditable()) return; video.currentTime=tIn(cur()); video.play(); });
+$('trimReset').addEventListener('click',()=>{ const r=cur(); if(!r||!trimEditable()) return; r.trimIn=null; r.trimOut=null; save(); renderTrim(); renderRounds(); });
+// keyboard: I / O set trim, Space play/pause, , . step 0.1 s (not while typing or scoring)
+window.addEventListener('keydown',e=>{
+  if(run || e.ctrlKey || e.metaKey || e.altKey) return;
+  const t=e.target; if(t && (t.tagName==='INPUT'||t.tagName==='TEXTAREA'||t.isContentEditable)) return;
+  if(!trimEditable()) return;
+  const k=e.key.toLowerCase();
+  if(k==='i'){ e.preventDefault(); setTrim('in',video.currentTime,false); }
+  else if(k==='o'){ e.preventDefault(); setTrim('out',video.currentTime,false); }
+  else if(k===','||k==='.'){ e.preventDefault(); video.pause(); video.currentTime=Math.max(0,Math.min(video.duration,video.currentTime+(k===','?-0.1:0.1))); }
+  else if(k===' ' && (t===document.body||t===video)){ e.preventDefault(); $('trimPlay').click(); }
+});
+// keep normal (non-scoring) playback inside the trim, and keep the playhead moving
+let idleRaf=0;
+function idleTick(){
+  idleRaf=0;
+  const r=cur(); if(!r||run) return;
+  if(!video.paused && r.trimOut!=null && video.currentTime>=r.trimOut){ video.pause(); video.currentTime=r.trimOut; }
+  renderPlayhead();
+  if(!video.paused) idleRaf=requestAnimationFrame(idleTick);
+}
+video.addEventListener('play',()=>{ if(!run && !idleRaf) idleRaf=requestAnimationFrame(idleTick); $('trimPlay').textContent='Pause'; });
+video.addEventListener('pause',()=>{ $('trimPlay').textContent='Play'; renderPlayhead(); });
+video.addEventListener('seeked',renderPlayhead);
+video.addEventListener('timeupdate',()=>{ if(run) renderPlayhead(); });
 
 function setScoreAlert(html,kind){ $('scoreAlerts').innerHTML = html ? `<div class="alert${kind?' '+kind:''}">${html}</div>` : ''; }
 
@@ -789,7 +915,7 @@ function renderAll(){
   else if(!drawOk) hint='Enter a valid draw for this round.';
   else if(run&&run.mode==='score') hint='<span class="kbd">Enter</span> at exit, then at each scoring formation. <span class="kbd">Esc</span> cancels and restores the round.';
   else if(run&&run.mode==='bust') hint='Each <span class="kbd">Enter</span> marks the point currently shown (the last scored one) as a bust; press again on the same point to clear it. <span class="kbd">Esc</span> cancels.';
-  else if(!r.presses.length) hint='Scrub the video to a few seconds before exit, then press Start scoring. Press <span class="kbd">Enter</span> at exit, then at each scoring formation.';
+  else if(!r.presses.length) hint='Trim first if you like: set the trim start a few seconds before exit (<span class="kbd">I</span>) and the end after the round (<span class="kbd">O</span>). Start scoring plays from the trim start. Press <span class="kbd">Enter</span> at exit, then at each scoring formation.';
   else hint='Check busts replays the round from just before exit; mark each busted point with <span class="kbd">Enter</span>. Re-score clears points and busts (scrub first to change the start).';
   $('startHint').innerHTML=hint;
   // head + tiles
@@ -811,6 +937,7 @@ function renderAll(){
   highlightChips(r,sh);
   renderLive();
   renderLiveLog(r,sh);
+  renderTrim();
   renderSheet(r,sh);
   renderSummary();
   renderBlocks();
@@ -933,7 +1060,7 @@ $('blkListTable').addEventListener('click',e=>{ const tr=e.target.closest('tr[da
 const st=load();
 openState=st.open||{};
 applyOpen(document);
-rounds=(st.rounds||[]).slice(0,MAX_ROUNDS).map(r=>Object.assign({startPos:null,presses:[],busts:[],endReason:null,checked:false,draw:''},r,{file:null,url:null}));
+rounds=(st.rounds||[]).slice(0,MAX_ROUNDS).map(r=>Object.assign({startPos:null,trimIn:null,trimOut:null,presses:[],busts:[],endReason:null,checked:false,draw:''},r,{file:null,url:null}));
 setSpeedRadio(st.speed||1);
 curId = rounds.find(r=>r.id===st.curId)? st.curId : (rounds[0]?.id||null);
 selectRound(curId,true);
