@@ -208,6 +208,9 @@ h3.sub{font-family:var(--f-display);font-weight:600;font-size:.98rem;margin:6px 
 .bar.bust{background:var(--warn)}
 td.barcell{min-width:180px;text-align:left}
 tr.clickable:hover td{background:var(--accent-soft)}
+.linkbtn{border:0;background:none;padding:0;color:var(--accent);font-size:.8rem;cursor:pointer;text-align:left;text-decoration:underline}
+#pasteBox{display:flex;flex-direction:column;gap:6px}
+#pasteText{width:100%;font-family:var(--f-mono);font-size:.75rem;border:1px solid var(--line);border-radius:5px;background:var(--bg);padding:6px;resize:vertical}
 .kbd{font-family:var(--f-mono);font-size:.78rem;border:1px solid var(--line);border-bottom-width:2px;border-radius:3px;padding:0 4px}
 </style>
 </head>
@@ -230,6 +233,16 @@ tr.clickable:hover td{background:var(--accent-soft)}
         <input type="file" id="fileInput" accept="video/*" multiple hidden>
         <div class="rlist" id="roundList"></div>
         <button class="btn small" id="clearBtn" type="button" hidden>Remove all rounds</button>
+        <div class="btnrow">
+          <button class="btn small" id="exportBtn" type="button" title="Save draws, trims, scores and busts of all rounds to a .json file">Export results</button>
+          <button class="btn small" id="importBtn" type="button" title="Load results from an exported .json file">Import results</button>
+        </div>
+        <input type="file" id="importInput" accept=".json,application/json" hidden>
+        <button class="linkbtn" id="pasteToggle" type="button">or paste results text…</button>
+        <div id="pasteBox" hidden>
+          <textarea id="pasteText" rows="4" spellcheck="false" placeholder="Paste exported results (JSON) here"></textarea>
+          <button class="btn small" id="pasteGo" type="button">Import pasted text</button>
+        </div>
       </div>
     </details>
 
@@ -553,7 +566,53 @@ function selectRound(id,force){
 
 /* ---------- adding / reattaching files ---------- */
 function isVideoFile(f){ return f.type.startsWith('video/') || /\.(mp4|mov|m4v|webm|mkv|avi)$/i.test(f.name); }
+/* ---------- export / import of results (no video data) ---------- */
+const ROUND_KEYS=['name','size','draw','startPos','trimIn','trimOut','presses','busts','endReason','checked'];
+function exportResults(){
+  if(!rounds.length){ setScoreAlert('There are no rounds to export yet.','info'); return; }
+  const data={app:'FS4wayScoring',format:1,exported:new Date().toISOString(),
+    rounds:rounds.map(r=>{ const o={}; ROUND_KEYS.forEach(k=>o[k]=r[k]); return o; })};
+  const blob=new Blob([JSON.stringify(data,null,1)],{type:'application/json'});
+  const a=document.createElement('a'); a.href=URL.createObjectURL(blob);
+  a.download=`FS4wayScoring results ${new Date().toISOString().slice(0,10)}.json`;
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(a.href),2000);
+  setScoreAlert(`Exported ${rounds.length} round${rounds.length===1?'':'s'}. Send the .json file to your team; they open the tool, press Import results and drop in the same videos to replay.`,'ok');
+}
+function cleanRound(o){
+  if(!o||typeof o!=='object'||typeof o.name!=='string') return null;
+  const num=v=>typeof v==='number'&&isFinite(v)?v:null;
+  const presses=Array.isArray(o.presses)?o.presses.filter(v=>typeof v==='number'&&isFinite(v)):[];
+  return {name:o.name, size:num(o.size), draw:typeof o.draw==='string'?o.draw.toUpperCase().slice(0,40):'',
+    startPos:num(o.startPos), trimIn:num(o.trimIn), trimOut:num(o.trimOut), presses,
+    busts:Array.isArray(o.busts)?o.busts.filter(k=>Number.isInteger(k)&&k>0&&k<presses.length):[],
+    endReason:(o.endReason==='time'||o.endReason==='ended')?o.endReason:null, checked:!!o.checked};
+}
+function importText(txt){
+  if(running()){ setScoreAlert('Finish the current run (or press Esc) before importing.'); return; }
+  let data; try{ data=JSON.parse(txt); }catch(e){ setScoreAlert('That is not valid results data (JSON could not be read).'); return; }
+  const list=(Array.isArray(data)?data:(data&&data.rounds)||[]).map(cleanRound).filter(Boolean);
+  if(!list.length){ setScoreAlert('No rounds were found in that data.'); return; }
+  let updated=0, added=0; const skipped=[];
+  for(const o of list){
+    const m=rounds.find(r=>r.name===o.name && (o.size==null||r.size==null||r.size===o.size));
+    if(m){ Object.assign(m,o,{size:m.size??o.size}); updated++; continue; }
+    if(rounds.length>=MAX_ROUNDS){ skipped.push(o.name); continue; }
+    rounds.push(Object.assign({id:uid(),file:null,url:null},o)); added++;
+  }
+  save();
+  if(!cur()&&rounds.length) selectRound(rounds[0].id,true); else { selectRound(curId,true); }
+  setScoreAlert(`Imported ${list.length-skipped.length} round${list.length-skipped.length===1?'':'s'}: ${updated} updated, ${added} added${skipped.length?`, ${skipped.length} skipped (max ${MAX_ROUNDS} rounds)`:''}. Drop the matching video files to replay or re-check them.`,'ok');
+}
+function importFile(f){ const fr=new FileReader(); fr.onload=()=>importText(fr.result); fr.onerror=()=>setScoreAlert('The file could not be read.'); fr.readAsText(f); }
+$('exportBtn').addEventListener('click',exportResults);
+$('importBtn').addEventListener('click',()=>{ if(!running()) $('importInput').click(); });
+$('importInput').addEventListener('change',e=>{ if(e.target.files[0]) importFile(e.target.files[0]); e.target.value=''; });
+$('pasteToggle').addEventListener('click',()=>{ $('pasteBox').hidden=!$('pasteBox').hidden; if(!$('pasteBox').hidden) $('pasteText').focus(); });
+$('pasteGo').addEventListener('click',()=>{ const t=$('pasteText').value.trim(); if(!t) return; importText(t); $('pasteText').value=''; $('pasteBox').hidden=true; });
+
 function addFiles(list){
+  const jsons=[...list].filter(f=>/\.json$/i.test(f.name)||f.type==='application/json');
+  if(jsons.length){ jsons.forEach(importFile); list=[...list].filter(f=>!jsons.includes(f)); if(!list.length) return; }
   if(running()){ setScoreAlert('Finish the current run (or press Esc) before adding videos.'); return; }
   const files=[...list].filter(isVideoFile);
   const notes=[];
