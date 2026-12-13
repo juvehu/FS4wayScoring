@@ -442,6 +442,7 @@ input.txt.name{text-transform:none;font-family:var(--f-body);font-size:.98rem;le
         <h3>Replay and full screen</h3>
         <ul>
           <li><b>Replay scored</b> plays the trimmed section of a scored round with a live counter in the top-right corner: score, points, busts, the last formation passed and the working time. It flashes green on each point and orange on each bust.</li>
+          <li>The replay stops and freezes at 35.00 s of working time (or earlier at the trim end), with the final score left on screen until you play or move the video.</li>
           <li><span class="kbd">Space</span> pauses, <span class="kbd">Esc</span> stops.</li>
           <li><b>Full screen</b> or <span class="kbd">F</span> fills the screen with the video and keeps the counters visible. (The video player's own full-screen button hides them.)</li>
         </ul>
@@ -1011,7 +1012,10 @@ function finish(reason){
   const mode=run.mode, phase=run.phase;
   run=null; stopLoop(); video.pause();
   if(mode==='replay'){
-    video.controls=true; lastAutoPos=video.currentTime; renderAll();
+    // freeze on the exact end frame (35.00 s of working time unless the trim/video ends first)
+    const endT=replayRange(r)[1];
+    if(isFinite(endT) && Math.abs(video.currentTime-endT)>0.001) video.currentTime=endT;
+    video.controls=true; lastAutoPos=endT; replayHold=r.id; renderAll();
     const sh=Engine.buildSheet(drawOf(r).tokens,r.presses,r.busts);
     setScoreAlert(`R${roundNo(r)}: replay finished · score <b>${sh.score}</b> (${sh.points} point${sh.points===1?'':'s'} − ${sh.busts} bust${sh.busts===1?'':'s'}).`,'ok');
     return;
@@ -1058,10 +1062,15 @@ video.addEventListener('pause',()=>{ if(run && !(run.mode==='replay'&&run.paused
 
 /* ---------- replay of a scored round with score HUD ---------- */
 const replayBtn=$('replayBtn'), fsBtn=$('fsBtn'), hud=$('hud');
+let replayHold=null;   // keep the final counter on the frozen frame after a replay
+const releaseHold=()=>{ if(replayHold && !run){ replayHold=null; hud.hidden=true; } };
+video.addEventListener('play',releaseHold);
+video.addEventListener('seeking',()=>{ if(!run && replayHold && Math.abs(video.currentTime-(lastAutoPos??-1))>0.01) releaseHold(); });
 function replayRange(r){
   const t0=r.presses[0];
   const a = r.trimIn!=null ? r.trimIn : Math.max(0, r.startPos!=null?r.startPos:t0-3);
-  const b = r.trimOut!=null ? Math.min(r.trimOut,video.duration) : Math.min(video.duration, t0+WORKING_TIME+3);
+  // stop at 35.00 s of working time (or earlier at the trim end / end of video)
+  const b = Math.min(video.duration, t0+WORKING_TIME, r.trimOut!=null ? r.trimOut : Infinity);
   return [a,b];
 }
 function startReplay(){
@@ -1087,12 +1096,13 @@ window.addEventListener('keydown',e=>{
 });
 document.addEventListener('fullscreenchange',()=>{ fsBtn.firstChild.textContent = document.fullscreenElement?'Exit full screen ':'Full screen '; });
 function renderHud(r,sh){
-  const on = !!(run && run.mode==='replay' && r);
+  const live = !!(run && run.mode==='replay' && r);
+  const on = live || !!(r && replayHold===r.id && !run);
   hud.hidden=!on; if(!on){ hud.classList.remove('pt','bz'); return; }
   const t=video.currentTime, t0=r.presses[0];
   let k=0; for(let i=1;i<r.presses.length;i++){ if(r.presses[i]<=t) k=i; else break; }
   const rows=sh.rows.slice(1,k+1), pts=rows.length, bz=rows.filter(x=>x.bust).length;
-  if(k!==run.lastK){
+  if(live && k!==run.lastK){
     if(run.lastK>=0 && k>run.lastK){
       const bust=sh.rows[k]&&sh.rows[k].bust;
       hud.classList.remove('pt','bz'); void hud.offsetWidth; hud.classList.add(bust?'bz':'pt');
@@ -1102,11 +1112,11 @@ function renderHud(r,sh){
   }
   const wt=t-t0;
   const last=k? sh.rows[k] : null;
-  const state = t<t0 ? `exit in ${fmt(t0-t)} s` : (wt>=WORKING_TIME ? 'TIME · 35.00 s' : `${fmt(wt)} s`);
+  const state = t<t0 ? `exit in ${fmt(t0-t)} s` : (wt>=WORKING_TIME-0.005 ? 'TIME · 35.00 s' : `${fmt(wt)} s`);
   hud.innerHTML = `<div class="sc">${pts-bz}<small>SCORE</small></div>
     <div class="pb">${pts} pt${pts===1?'':'s'} · <span class="${bz?'bz':''}">${bz} bust${bz===1?'':'s'}</span></div>
     ${last?`<div class="lp${last.bust?' bust':''}">#${k} ${esc(last.label)} · ${esc(last.formation)}</div>`:''}
-    <div class="tm">${state}${run.paused?' · paused':''}</div>`;
+    <div class="tm">${state}${live&&run.paused?' · paused':''}</div>`;
   highlightLog(k);
 }
 
