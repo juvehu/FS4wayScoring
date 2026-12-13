@@ -171,6 +171,10 @@ button.bt:disabled{cursor:not-allowed;opacity:.5}
 .overlay .tgt{display:block;font-size:.85rem;margin-top:2px}
 tr.avg td{font-weight:600;border-top:1px solid var(--line)}
 tr.clickable{cursor:pointer}
+h3.sub{font-family:var(--f-display);font-weight:600;font-size:.98rem;margin:6px 0 -4px}
+.bar{display:inline-block;vertical-align:middle;height:8px;border-radius:2px;background:var(--ch4);margin-right:8px;opacity:.75}
+.bar.bust{background:var(--warn)}
+td.barcell{min-width:180px;text-align:left}
 tr.clickable:hover td{background:var(--accent-soft)}
 .kbd{font-family:var(--f-mono);font-size:.78rem;border:1px solid var(--line);border-bottom-width:2px;border-radius:3px;padding:0 4px}
 </style>
@@ -237,6 +241,7 @@ tr.clickable:hover td{background:var(--accent-soft)}
       <button class="tab" role="tab" id="t-score" aria-controls="s-score" aria-selected="true">Scoring</button>
       <button class="tab" role="tab" id="t-sheet" aria-controls="s-sheet" aria-selected="false" tabindex="-1">Round sheet<span class="badge" id="sheetBadge"></span></button>
       <button class="tab" role="tab" id="t-summary" aria-controls="s-summary" aria-selected="false" tabindex="-1">Summary<span class="badge" id="sumBadge"></span></button>
+      <button class="tab" role="tab" id="t-blocks" aria-controls="s-blocks" aria-selected="false" tabindex="-1">Block times<span class="badge" id="blkBadge"></span></button>
     </div>
 
     <section class="card" id="s-score" role="tabpanel" aria-labelledby="t-score">
@@ -276,6 +281,17 @@ tr.clickable:hover td{background:var(--accent-soft)}
       <div class="tiles" id="sumTiles"></div>
       <div class="tbl-wrap" id="sumTable"><div class="empty">No rounds yet.</div></div>
       <p class="foot">The average covers rounds that have been scored through to 35 s (or to the end of a short video). Score = points − busts. Click a row to open that round.</p>
+    </section>
+
+    <section class="card" id="s-blocks" role="tabpanel" aria-labelledby="t-blocks" hidden>
+      <div class="card-head"><h2>Block times</h2><span class="eyebrow" id="blkEyebrow">—</span></div>
+      <div class="alerts" id="blkAlerts"></div>
+      <div class="tiles" id="blkTiles"></div>
+      <h3 class="sub">Average per block</h3>
+      <div class="tbl-wrap" id="blkAvgTable"><div class="empty">No blocks completed yet.</div></div>
+      <h3 class="sub">All blocks done</h3>
+      <div class="tbl-wrap" id="blkListTable"><div class="empty">No blocks completed yet.</div></div>
+      <p class="foot">Block time = video time of the Block End press − video time of the Block Start press. Averages, fastest and slowest use clean blocks only; a block whose start or end was marked as a bust is listed but left out of them. A block started but not finished before 35 s is listed as not finished. Click a row in the list to open that round.</p>
     </section>
   </main>
 </div>
@@ -355,7 +371,19 @@ const Engine = {
   pointAt(presses,t){
     let k=0; for(let i=1;i<presses.length;i++){ if(presses[i]<=t+0.05) k=i; else break; } return k;
   },
-  average(xs){ return xs.length? xs.reduce((a,b)=>a+b,0)/xs.length : null; }
+  average(xs){ return xs.length? xs.reduce((a,b)=>a+b,0)/xs.length : null; },
+  /* Each block instance in a scored round: start press -> end press */
+  blockTimes(tokens,presses,busts){
+    const sh=Engine.buildSheet(tokens,presses,busts), out=[];
+    sh.rows.forEach((x,i)=>{
+      if(x.kind!=='bs') return;
+      const id=parseInt(x.label.replace(/\D+/g,''),10);
+      const end=sh.rows[i+1] && sh.rows[i+1].kind==='be' ? sh.rows[i+1] : null;
+      out.push({block:id, page:x.page, startN:x.n, startWt:x.wt, endWt:end?end.wt:null,
+        dt:end?end.vt-x.vt:null, bust:!!(x.bust||(end&&end.bust)), finished:!!end});
+    });
+    return out;
+  }
 };
 
 /* ================= UI ================= */
@@ -387,7 +415,7 @@ function save(){
 function load(){ try{ return JSON.parse(localStorage.getItem(LS)||'{}'); }catch(e){ return {}; } }
 
 /* ---------- tabs ---------- */
-const TABS=['s-score','s-sheet','s-summary'];
+const TABS=['s-score','s-sheet','s-summary','s-blocks'];
 function showTab(id){
   id=String(id||'').replace(/^#/,''); if(!TABS.includes(id)) id='s-score';
   currentTab=id;
@@ -785,6 +813,7 @@ function renderAll(){
   renderLiveLog(r,sh);
   renderSheet(r,sh);
   renderSummary();
+  renderBlocks();
 }
 function highlightChips(r,sh){
   const chips=[...$('drawChips').children]; chips.forEach(c=>c.classList.remove('next','done'));
@@ -859,6 +888,46 @@ function renderSummary(){
   $('sumTable').innerHTML=`<table><thead><tr><th class="l">Round</th><th class="l">Draw</th><th class="l">Video</th><th>Points</th><th>Busts</th><th>Score</th><th>Exit → 1st (s)</th><th>Avg / point (s)</th><th class="l">Status</th></tr></thead><tbody>${rows}</tbody><tfoot><tr class="avg"><td class="l txt" colspan="3">Average of ${sd.length} scored round${sd.length===1?'':'s'}</td><td>${avg('points')}</td><td>${avg('busts')}</td><td><b>${avgScore==null?'—':fmt1(avgScore)}</b></td><td>${avg('firstPoint')}</td><td>${avg('avg')}</td><td></td></tr></tfoot></table>`;
 }
 $('sumTable').addEventListener('click',e=>{ const tr=e.target.closest('tr[data-open]'); if(!tr||run) return; selectRound(tr.dataset.open); showTab('s-sheet'); });
+
+function renderBlocks(){
+  const sd=rounds.filter(isScored);
+  const list=[];
+  sd.forEach(r=>Engine.blockTimes(drawOf(r).tokens,r.presses,r.busts).forEach(b=>list.push(Object.assign(b,{r}))));
+  const done=list.filter(b=>b.finished), clean=done.filter(b=>!b.bust);
+  $('blkBadge').textContent = clean.length? fmt1(Engine.average(clean.map(b=>b.dt))) : '';
+  $('blkEyebrow').textContent = sd.length? `${done.length} block${done.length===1?'':'s'} done in ${sd.length} scored round${sd.length===1?'':'s'}` : '—';
+  const al=$('blkAlerts'); al.innerHTML='';
+  if(!done.length){
+    $('blkTiles').innerHTML=''; 
+    const msg = sd.length ? 'No blocks completed in the scored rounds.' : 'Score a round to see its block times.';
+    $('blkAvgTable').innerHTML=$('blkListTable').innerHTML=`<div class="empty">${msg}</div>`; return;
+  }
+  const unchecked=sd.filter(r=>!r.checked).length;
+  if(unchecked) al.innerHTML=`<div class="alert info">${unchecked} scored round${unchecked===1?' is':'s are'} not bust-checked yet, so busted blocks there still count in the averages.</div>`;
+  const fastest=clean.length?clean.reduce((a,b)=>b.dt<a.dt?b:a):null, slowest=clean.length?clean.reduce((a,b)=>b.dt>a.dt?b:a):null;
+  const nm=id=>BLOCKS[id][0]===BLOCKS[id][1]?BLOCKS[id][0]:`${BLOCKS[id][0]} → ${BLOCKS[id][1]}`;
+  const tag=b=>`R${roundNo(b.r)} · page ${b.page}`;
+  $('blkTiles').innerHTML=[
+    ['Blocks done',String(done.length),`${clean.length} clean · ${done.length-clean.length} with a bust`],
+    ['Average block time',clean.length?fmt(Engine.average(clean.map(b=>b.dt)))+' s':'—','all clean blocks'],
+    ['Fastest block',fastest?fmt(fastest.dt)+' s':'—',fastest?`Block ${fastest.block} · ${tag(fastest)}`:'\u00a0'],
+    ['Slowest block',slowest?fmt(slowest.dt)+' s':'—',slowest?`Block ${slowest.block} · ${tag(slowest)}`:'\u00a0']
+  ].map(([h,v,s])=>`<div class="tile"><h4>${h}</h4><div class="v">${v}</div><div class="s">${esc(s)}</div></div>`).join('');
+  // per-block averages
+  const ids=[...new Set(done.map(b=>b.block))].sort((a,b)=>a-b);
+  const maxDt=Math.max(...done.map(b=>b.dt));
+  const avgRows=ids.map(id=>{
+    const all=done.filter(b=>b.block===id), ok=all.filter(b=>!b.bust), ts=ok.map(b=>b.dt);
+    const av=Engine.average(ts);
+    const rs=[...new Set(all.map(b=>'R'+roundNo(b.r)))].join(', ');
+    return `<tr><td class="l"><b>${id}</b></td><td class="l txt">${esc(nm(id))}</td><td>${all.length}</td><td>${all.length-ok.length}</td><td class="barcell">${av==null?'':`<span class="bar" style="width:${Math.round(120*av/maxDt)}px"></span>`}<b>${av==null?'—':fmt(av)}</b></td><td>${ts.length?fmt(Math.min(...ts)):'—'}</td><td>${ts.length?fmt(Math.max(...ts)):'—'}</td><td class="l">${rs}</td></tr>`;
+  }).join('');
+  $('blkAvgTable').innerHTML=`<table><thead><tr><th class="l">Block</th><th class="l">Formations</th><th>Done</th><th>With bust</th><th class="l">Average (s)</th><th>Fastest (s)</th><th>Slowest (s)</th><th class="l">Rounds</th></tr></thead><tbody>${avgRows}</tbody><tfoot><tr class="avg"><td class="l txt" colspan="4">All blocks</td><td class="l">${clean.length?fmt(Engine.average(clean.map(b=>b.dt))):'—'}</td><td>${fastest?fmt(fastest.dt):'—'}</td><td>${slowest?fmt(slowest.dt):'—'}</td><td></td></tr></tfoot></table>`;
+  // full list
+  const listRows=list.map(b=>`<tr class="clickable${b.bust?' busted':''}" data-open="${b.r.id}"><td class="l">R${roundNo(b.r)}</td><td class="l">${esc((b.r.draw||'').toUpperCase())}</td><td class="l"><b>${b.block}</b></td><td class="l txt ev">${esc(nm(b.block))}</td><td>${b.page}</td><td>${fmt(b.startWt)}</td><td>${b.finished?fmt(b.endWt):'—'}</td><td class="barcell">${b.finished?`<span class="bar${b.bust?' bust':''}" style="width:${Math.round(120*b.dt/maxDt)}px"></span><b>${fmt(b.dt)}</b>`:'<span class="pill warn">not finished</span>'}</td><td class="l">${b.bust?'<span class="pill bust">Bust</span>':''}</td></tr>`).join('');
+  $('blkListTable').innerHTML=`<table><thead><tr><th class="l">Round</th><th class="l">Draw</th><th class="l">Block</th><th class="l">Formations</th><th>Page</th><th>Start at (s)</th><th>End at (s)</th><th class="l">Block time (s)</th><th class="l">Bust</th></tr></thead><tbody>${listRows}</tbody></table>`;
+}
+$('blkListTable').addEventListener('click',e=>{ const tr=e.target.closest('tr[data-open]'); if(!tr||run) return; selectRound(tr.dataset.open); showTab('s-sheet'); });
 
 /* ---------- init ---------- */
 const st=load();

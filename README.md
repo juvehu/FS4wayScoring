@@ -14,6 +14,7 @@ A single-file HTML tool for scoring 4-way formation skydiving rounds from video,
 6. **Bust check:** press **Check busts**. The round replays from just before exit, and each **Enter** marks the point currently shown (the last one scored) as a bust. Pressing Enter again on the same point clears it. Bust marks can also be toggled by hand on the Round sheet.
 7. **Esc** cancels a run and restores the round as it was.
 8. **Round sheet** lists every press with its event, formation, page, video time, working time, split, bust flag and running score. **Summary** shows each round's points, busts and score, plus the average score over all scored rounds.
+9. **Block times** lists every block done in the scored rounds with its time from Block Start to Block End, and the average, fastest and slowest time per block (clean blocks only; busted ones are listed but not averaged).
 
 Times use the video's own clock, so scoring in slow motion (0.75×, 0.5×, 0.25×) gives the same times as real time.
 
