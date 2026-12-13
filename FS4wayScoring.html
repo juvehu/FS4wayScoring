@@ -138,33 +138,69 @@ tr.page-sep td{border-top:1px solid var(--line)}
 
 @media (max-width:1150px){.tiles{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media (max-width:900px){.wrap{grid-template-columns:1fr}.rail{position:static;max-height:none}}
+/* ---- multi-round additions ---- */
+.rlist{display:flex;flex-direction:column;gap:4px}
+.rrow{display:grid;grid-template-columns:26px minmax(0,1fr) auto auto;align-items:center;gap:8px;border:1px solid var(--line);border-radius:5px;padding:6px 8px;cursor:pointer;background:var(--panel)}
+.rrow:hover{background:var(--accent-soft)}
+.rrow.sel{border-color:var(--accent);box-shadow:inset 3px 0 0 var(--accent);background:var(--accent-soft)}
+.rrow .rn{font-family:var(--f-mono);font-size:.78rem;color:var(--muted)}
+.rrow .rd{font-family:var(--f-mono);font-size:.86rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rrow .rd small{display:block;white-space:nowrap;font-family:var(--f-body);font-size:.72rem;color:var(--muted);overflow:hidden;text-overflow:ellipsis}
+.rrow .rs{font-family:var(--f-mono);font-size:.95rem;font-weight:500;text-align:right;min-width:2.2em}
+.rrow .rb{display:flex;gap:2px}
+.rrow .rb button{border:1px solid transparent;background:transparent;border-radius:3px;padding:0 5px;font-family:var(--f-mono);font-size:.78rem;color:var(--muted);cursor:pointer;line-height:1.5}
+.rrow .rb button:hover{border-color:var(--line);color:var(--ink)}
+.rlist.locked .rrow{cursor:not-allowed;opacity:.6}
+.rlist.locked .rrow.sel{opacity:1}
+.rmeta{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.pill.new{color:var(--muted)}
+.rrow .rd small .pill{font-size:.6rem;padding:0 5px;margin-right:2px}
+.pill.bust{color:var(--warn)}
+.btnrow{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.btn.alt{background:var(--panel);border-color:var(--warn);color:var(--warn);font-size:1rem;padding:11px 10px}
+.btn.alt:hover{background:var(--warn-soft)}
+.btn.running{animation:pulse 1.2s ease-in-out infinite}
+@keyframes pulse{50%{opacity:.7}}
+tr.busted td{color:var(--muted)}
+tr.busted td.ev{text-decoration:line-through}
+tr.cur td{box-shadow:inset 0 1px 0 var(--accent),inset 0 -1px 0 var(--accent)}
+button.bt{border:1px solid var(--line);background:transparent;border-radius:10px;padding:0 8px;font-family:var(--f-mono);font-size:.7rem;cursor:pointer;color:var(--muted)}
+button.bt.on{border-color:var(--warn);color:var(--warn);background:var(--warn-soft)}
+button.bt:disabled{cursor:not-allowed;opacity:.5}
+.overlay.bustmode{background:rgba(154,69,5,.8)}
+.overlay .tgt{display:block;font-size:.85rem;margin-top:2px}
+tr.avg td{font-weight:600;border-top:1px solid var(--line)}
+tr.clickable{cursor:pointer}
+tr.clickable:hover td{background:var(--accent-soft)}
+.kbd{font-family:var(--f-mono);font-size:.78rem;border:1px solid var(--line);border-bottom-width:2px;border-radius:3px;padding:0 4px}
 </style>
 </head>
 <body>
 <header class="top">
-  <p class="eyebrow">FS 4-way · single round · manual point scoring</p>
+  <p class="eyebrow">FS 4-way · up to 10 rounds · manual point and bust scoring</p>
   <h1>FS4 Round Scorer</h1>
-  <p class="lede">Drop in a video of one round, type the draw and score it with the Enter key. The first Enter marks exit and starts the 35 s working time. Each later Enter is one scoring formation. At 35 s the frame freezes and the score sheet is ready.</p>
+  <p class="lede">Drop in up to 10 round videos. Each round takes its draw from the file name, or you type it. Score the rounds in any order with the Enter key: the first Enter marks exit and starts the 35 s working time, and each later Enter is one scoring formation. Then run a bust check on the round, where each Enter marks the point being shown as a bust. The Summary tab averages all scored rounds.</p>
 </header>
 
 <div class="wrap">
-  <aside class="rail" aria-label="Round setup">
-    <details class="rg" open data-sec="rail-video">
-      <summary>Video</summary>
+  <aside class="rail" aria-label="Rounds and scoring">
+    <details class="rg" open data-sec="rail-rounds">
+      <summary>Rounds <span id="roundCount" style="margin-left:auto"></span></summary>
       <div class="rg-body">
-        <div class="raildrop" id="browseBtn" role="button" tabindex="0" aria-label="Drop a video file here or click to choose one">
-          <strong>Drop video file here</strong>
-          <span>or click to choose · you can also drop it anywhere on the page</span>
+        <div class="raildrop" id="browseBtn" role="button" tabindex="0" aria-label="Drop round videos here or click to choose">
+          <strong>Drop round videos here</strong>
+          <span>several at once is fine · or click to choose · max 10 rounds</span>
         </div>
-        <div id="fileName" class="hint">No video loaded.</div>
-        <input type="file" id="fileInput" accept="video/*" hidden>
+        <input type="file" id="fileInput" accept="video/*" multiple hidden>
+        <div class="rlist" id="roundList"></div>
+        <button class="btn small" id="clearBtn" type="button" hidden>Remove all rounds</button>
       </div>
     </details>
 
     <details class="rg" open data-sec="rail-draw">
-      <summary>Draw</summary>
+      <summary>Draw of selected round</summary>
       <div class="rg-body">
-        <label class="lbl" for="drawInput">Sequence (randoms A–Q, blocks 1–22)</label>
+        <label class="lbl" for="drawInput" id="drawLbl">Sequence (randoms A–Q, blocks 1–22)</label>
         <input class="txt" id="drawInput" type="text" spellcheck="false" autocomplete="off" placeholder="11-A-B-2">
         <div class="seqlist" id="drawChips"></div>
         <div class="alerts" id="drawAlerts"></div>
@@ -180,16 +216,18 @@ tr.page-sep td{border-top:1px solid var(--line)}
           <input type="radio" name="speed" id="sp050" value="0.5"><label for="sp050">0.5×</label>
           <input type="radio" name="speed" id="sp025" value="0.25"><label for="sp025">0.25×</label>
         </div>
-        <p class="hint">Working time is measured on the video's own clock, so the 35 s and all timestamps stay correct at any speed. You can change the speed while scoring.</p>
+        <p class="hint">Times use the video's own clock, so 35 s of working time and every timestamp are the same at any speed. The speed can be changed during a run.</p>
       </div>
     </details>
 
     <details class="rg" open data-sec="rail-score">
       <summary>Scoring</summary>
       <div class="rg-body">
-        <button class="btn primary" id="startBtn" type="button" disabled>Start scoring</button>
-        <p class="hint" id="startHint">Scrub the video to a few seconds before exit, then press Start scoring. Press <b>Enter</b> at exit, then at each scoring formation. Pressing the button again restarts from the same position and clears the score.</p>
-        <button class="btn small" id="resetBtn" type="button">Reset draw to example</button>
+        <div class="btnrow">
+          <button class="btn primary" id="startBtn" type="button" disabled>Start scoring</button>
+          <button class="btn alt" id="bustBtn" type="button" disabled>Check busts</button>
+        </div>
+        <p class="hint" id="startHint"></p>
       </div>
     </details>
   </aside>
@@ -197,24 +235,25 @@ tr.page-sep td{border-top:1px solid var(--line)}
   <main>
     <div class="tabs" role="tablist" aria-label="Views">
       <button class="tab" role="tab" id="t-score" aria-controls="s-score" aria-selected="true">Scoring</button>
-      <button class="tab" role="tab" id="t-sheet" aria-controls="s-sheet" aria-selected="false" tabindex="-1">Score sheet<span class="badge" id="sheetBadge"></span></button>
+      <button class="tab" role="tab" id="t-sheet" aria-controls="s-sheet" aria-selected="false" tabindex="-1">Round sheet<span class="badge" id="sheetBadge"></span></button>
+      <button class="tab" role="tab" id="t-summary" aria-controls="s-summary" aria-selected="false" tabindex="-1">Summary<span class="badge" id="sumBadge"></span></button>
     </div>
 
     <section class="card" id="s-score" role="tabpanel" aria-labelledby="t-score">
-      <div class="card-head"><h2>Round video</h2><span class="eyebrow" id="phaseLabel">Load a video</span></div>
+      <div class="card-head"><h2 id="scoreTitle">Round video</h2><span class="eyebrow" id="phaseLabel">Load a video</span></div>
       <div class="alerts" id="scoreAlerts"></div>
       <div class="stage" id="stage">
         <video id="video" playsinline preload="auto" hidden></video>
-        <div class="drop" id="drop"><strong>Drop a round video here</strong><span>or click to choose a file · MP4, MOV, WebM (whatever your browser can play)</span></div>
+        <div class="drop" id="drop"><strong id="dropTitle">Drop round videos here</strong><span id="dropSub">or click to choose · MP4, MOV, WebM (whatever your browser can play) · up to 10 rounds</span></div>
         <div class="overlay" id="overlay" hidden>0.00 s</div>
         <div class="flash" id="flash"></div>
-        <div class="drop-over">Drop to load this video</div>
+        <div class="drop-over">Drop to add these videos</div>
       </div>
       <div class="progress" aria-hidden="true"><div id="progBar"></div></div>
       <div class="tiles">
         <div class="tile"><h4>Working time</h4><div class="v" id="tTime">—</div><div class="s" id="tTimeS">of 35.00 s</div></div>
-        <div class="tile"><h4>Points</h4><div class="v" id="tPts">0</div><div class="s" id="tPtsS">Enter presses minus exit</div></div>
-        <div class="tile"><h4>Next Enter</h4><div class="v" id="tNext">—</div><div class="s" id="tNextS">&nbsp;</div></div>
+        <div class="tile"><h4>Score</h4><div class="v" id="tPts">0</div><div class="s" id="tPtsS">points − busts</div></div>
+        <div class="tile"><h4 id="tNextH">Next Enter</h4><div class="v" id="tNext">—</div><div class="s" id="tNextS">&nbsp;</div></div>
         <div class="tile"><h4>Speed</h4><div class="v" id="tSpeed">1×</div><div class="s" id="tSpeedS">video clock</div></div>
       </div>
       <div>
@@ -224,11 +263,19 @@ tr.page-sep td{border-top:1px solid var(--line)}
     </section>
 
     <section class="card" id="s-sheet" role="tabpanel" aria-labelledby="t-sheet" hidden>
-      <div class="card-head"><h2>Score sheet</h2><span class="eyebrow" id="sheetEyebrow">—</span></div>
+      <div class="card-head"><h2 id="sheetTitle">Round sheet</h2><span class="eyebrow" id="sheetEyebrow">—</span></div>
       <div class="alerts" id="sheetAlerts"></div>
       <div class="tiles" id="sheetTiles"></div>
-      <div class="tbl-wrap" id="sheetTable"><div class="empty">Score a round to see the sheet.</div></div>
-      <p class="foot">Video time is the position in the file. Working time counts from the exit press. Split is the time since the previous press. A page is one pass through the draw.</p>
+      <div class="tbl-wrap" id="sheetTable"><div class="empty">Score a round to see its sheet.</div></div>
+      <p class="foot">Video time is the position in the file. Working time counts from the exit press. Split is the time since the previous press. A page is one pass through the draw. The Bust buttons can be clicked to correct a bust mark by hand.</p>
+    </section>
+
+    <section class="card" id="s-summary" role="tabpanel" aria-labelledby="t-summary" hidden>
+      <div class="card-head"><h2>Summary of all rounds</h2><span class="eyebrow" id="sumEyebrow">—</span></div>
+      <div class="alerts" id="sumAlerts"></div>
+      <div class="tiles" id="sumTiles"></div>
+      <div class="tbl-wrap" id="sumTable"><div class="empty">No rounds yet.</div></div>
+      <p class="foot">The average covers rounds that have been scored through to 35 s (or to the end of a short video). Score = points − busts. Click a row to open that round.</p>
     </section>
   </main>
 </div>
@@ -237,16 +284,15 @@ tr.page-sep td{border-top:1px solid var(--line)}
 (function(){
 'use strict';
 
-/* ---------- Engine (no DOM) ---------- */
-const WORKING_TIME = 35;
+/* ================= Engine (no DOM) ================= */
+const WORKING_TIME = 35, MAX_ROUNDS = 10;
 const RANDOMS = {A:'Unipod',B:'Stairstep Diamond',C:'Murphy Flake',D:'Yuan',E:'Meeker',F:'Open Accordion',G:'Cataccord',H:'Bow',J:'Donut',K:'Hook',L:'Adder',M:'Star',N:'Crank',O:'Satellite',P:'Sidebody',Q:'Phalanx'};
 const BLOCKS = {1:['Molar','Molar'],2:['Sidebody Donut','Side Flake Donut'],3:['Side Flake Opal','Turf'],4:['Monopod','Monopod'],5:['Opal','Opal'],6:['Stardian','Stardian'],7:['Sidebuddies','Sidebuddies'],8:['Canadian Tee','Canadian Tee'],9:['Cat+Accordion','Cat+Accordion'],10:['Diamond','Bunyip'],11:['Photon','Photon'],12:['Bundy','Bundy'],13:['Mixed Accordions','Mixed Accordions'],14:['Bipole','Bipole'],15:['Caterpillar','Caterpillar'],16:['Compressed','Box'],17:['Danish Tee','Murphy'],18:['Zircon','Zircon'],19:['Ritz','Icepick'],20:['Zipper','Zipper'],21:['Zig Zag','Marquis'],22:['Tee','Chinese Tee']};
 
 const Engine = {
-  WORKING_TIME, RANDOMS, BLOCKS,
-  /* Returns {tokens:[{type:'R'|'B', id}], errors:[], warnings:[]} */
+  WORKING_TIME, MAX_ROUNDS, RANDOMS, BLOCKS,
   parseDraw(str){
-    const raw = String(str||'').toUpperCase().split(/[\s,;\-–—\/]+/).filter(Boolean);
+    const raw = String(str||'').toUpperCase().split(/[\s,;\-–—\/_]+/).filter(Boolean);
     const tokens=[], errors=[], warnings=[], seen=new Set();
     for(const t of raw){
       if(/^\d+$/.test(t)){
@@ -255,78 +301,93 @@ const Engine = {
         if(seen.has('B'+n)){errors.push(`Block ${n} appears twice. A formation can only be drawn once per round.`);continue;}
         seen.add('B'+n); tokens.push({type:'B',id:n});
       }else if(/^[A-Z]$/.test(t)){
-        if(!RANDOMS[t]){errors.push(t==='I'?`“I” is not used in the dive pool (randoms are A–H and J–Q).`:`“${t}” is not a random in the dive pool (randoms are A–Q, no I).`);continue;}
+        if(!RANDOMS[t]){errors.push(t==='I'?`“I” is not used in the dive pool (randoms are A–H and J–Q).`:`“${t}” is not a random in the dive pool.`);continue;}
         if(seen.has('R'+t)){errors.push(`Random ${t} appears twice. A formation can only be drawn once per round.`);continue;}
         seen.add('R'+t); tokens.push({type:'R',id:t});
-      }else{
-        errors.push(`“${t}” is not recognised. Separate formations with dashes, e.g. 11-A-B-2.`);
-      }
+      }else errors.push(`“${t}” is not recognised. Separate formations with dashes, e.g. 11-A-B-2.`);
     }
     if(!raw.length) errors.push('Enter the draw for this round, e.g. 11-A-B-2.');
     else if(!errors.length && (tokens.length<3 || tokens.length>5)) warnings.push(`A 4-way round normally has 3–5 formations; this draw has ${tokens.length}. Scoring will still work.`);
     return {tokens, errors, warnings};
   },
-  /* Flat list of scoring events for one page of the draw */
+  /* "1-Q-18 A.mp4" -> "1-Q-18": first space-separated chunk of the name, if it is a valid draw */
+  drawFromFilename(name){
+    const stem=String(name||'').replace(/\.[^.]+$/,'').trim();
+    const first=stem.split(/\s+/)[0]||'';
+    if(!/[-_]/.test(first)) return '';
+    const p=Engine.parseDraw(first);
+    return (!p.errors.length && p.tokens.length>=2) ? p.tokens.map(t=>t.id).join('-') : '';
+  },
   pageEvents(tokens){
     const ev=[];
     tokens.forEach((t,i)=>{
-      if(t.type==='R') ev.push({kind:'rnd', label:`Random ${t.id}`, short:t.id, formation:RANDOMS[t.id], tok:i});
+      if(t.type==='R') ev.push({kind:'rnd',label:`Random ${t.id}`,short:t.id,formation:RANDOMS[t.id],tok:i});
       else{
-        ev.push({kind:'bs', label:`Block ${t.id} Start`, short:`${t.id}s`, formation:BLOCKS[t.id][0], tok:i});
-        ev.push({kind:'be', label:`Block ${t.id} End`, short:`${t.id}e`, formation:BLOCKS[t.id][1], tok:i});
+        ev.push({kind:'bs',label:`Block ${t.id} Start`,short:`${t.id}s`,formation:BLOCKS[t.id][0],tok:i});
+        ev.push({kind:'be',label:`Block ${t.id} End`,short:`${t.id}e`,formation:BLOCKS[t.id][1],tok:i});
       }
     });
     return ev;
   },
-  /* k = point number (1-based). Returns event + page number */
   pointEvent(tokens,k){
     const ev=Engine.pageEvents(tokens); if(!ev.length) return null;
     const e=ev[(k-1)%ev.length];
-    return Object.assign({}, e, {page:Math.floor((k-1)/ev.length)+1, idxInPage:(k-1)%ev.length});
+    return Object.assign({},e,{page:Math.floor((k-1)/ev.length)+1,idxInPage:(k-1)%ev.length});
   },
-  /* presses: array of video times; first = exit. Returns rows + stats */
-  buildSheet(tokens,presses){
-    if(!presses.length) return {rows:[],points:0};
-    const t0=presses[0], rows=[{n:0,kind:'st',label:'Start of round',formation:'Exit',vt:t0,wt:0,split:null,page:null}];
+  /* presses: video times, first = exit. busts: point numbers (1-based) */
+  buildSheet(tokens,presses,busts){
+    const bset=new Set(busts||[]);
+    if(!presses.length) return {rows:[],points:0,busts:0,score:0};
+    const t0=presses[0], rows=[{n:0,kind:'st',label:'Start of round',formation:'Exit',vt:t0,wt:0,split:null,page:null,bust:false,pts:null}];
+    let run=0, nb=0;
     for(let k=1;k<presses.length;k++){
-      const e=Engine.pointEvent(tokens,k);
-      rows.push({n:k,kind:e.kind,label:e.label,formation:e.formation,vt:presses[k],wt:presses[k]-t0,split:presses[k]-presses[k-1],page:e.page,idxInPage:e.idxInPage});
+      const e=tokens.length?Engine.pointEvent(tokens,k):{kind:'rnd',label:`Point ${k}`,formation:'—',page:null,idxInPage:0};
+      const bust=bset.has(k); if(bust) nb++; else run++;
+      rows.push({n:k,kind:e.kind,label:e.label,formation:e.formation,vt:presses[k],wt:presses[k]-t0,split:presses[k]-presses[k-1],page:e.page,idxInPage:e.idxInPage,bust,pts:run});
     }
-    const splits=rows.slice(1).map(r=>r.split);
-    const evLen=Engine.pageEvents(tokens).length;
-    return {
-      rows, points:presses.length-1,
-      avg: splits.length? (presses[presses.length-1]-t0)/splits.length : null,
-      fastest: splits.length? Math.min(...splits):null,
-      slowest: splits.length? Math.max(...splits):null,
-      firstPoint: rows[1]? rows[1].wt : null,
-      pages: evLen? Math.floor((presses.length-1)/evLen):0,
-      evLen
-    };
-  }
+    const splits=rows.slice(1).map(r=>r.split), evLen=Engine.pageEvents(tokens).length;
+    return {rows, points:presses.length-1, busts:nb, score:presses.length-1-nb,
+      avg: splits.length?(presses[presses.length-1]-t0)/splits.length:null,
+      fastest: splits.length?Math.min(...splits):null, slowest: splits.length?Math.max(...splits):null,
+      firstPoint: rows[1]?rows[1].wt:null, pages: evLen?Math.floor((presses.length-1)/evLen):0, evLen};
+  },
+  /* point being shown at video time t: last point pressed at or before t */
+  pointAt(presses,t){
+    let k=0; for(let i=1;i<presses.length;i++){ if(presses[i]<=t+0.05) k=i; else break; } return k;
+  },
+  average(xs){ return xs.length? xs.reduce((a,b)=>a+b,0)/xs.length : null; }
 };
 
-/* ---------- UI ---------- */
+/* ================= UI ================= */
 const $=id=>document.getElementById(id);
 const video=$('video'), stage=$('stage'), drop=$('drop'), overlay=$('overlay'), flash=$('flash');
-const drawInput=$('drawInput'), startBtn=$('startBtn');
-const LS='fs4scorer.v1';
-const EXAMPLE_DRAW='11-A-B-2';
+const drawInput=$('drawInput'), startBtn=$('startBtn'), bustBtn=$('bustBtn');
+const LS='fs4scorer.v2';
 const fmt=s=>(s==null||!isFinite(s))?'—':s.toFixed(2);
+const fmt1=s=>(s==null||!isFinite(s))?'—':s.toFixed(1);
 const fmtVT=s=>{ if(s==null||!isFinite(s)) return '—'; const m=Math.floor(s/60), r=s-60*m; return `${m}:${r<10?'0':''}${r.toFixed(2)}`; };
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const uid=()=>Math.random().toString(36).slice(2,10);
 
-let draw=Engine.parseDraw('');
-let speed=1;
-let videoLoaded=false, fileLabel='';
-let S={phase:'idle', startPos:null, presses:[], endReason:null};  // phase: idle|armed|running|done
-let raf=0;
+/* Round: {id,name,size,draw,startPos,presses[],busts[],endReason,checked, file*,url*} (* not persisted) */
+let rounds=[], curId=null, speed=1, openState={}, currentTab='s-score';
+let run=null;      // {mode:'score'|'bust', phase:'armed'|'running', snapshot}
+let videoLoaded=false, raf=0, lastAutoPos=null;
+const cur=()=>rounds.find(r=>r.id===curId)||null;
+const roundNo=r=>rounds.indexOf(r)+1;
+const drawOf=r=>Engine.parseDraw(r?r.draw:'');
+const isScored=r=>!!(r && r.presses.length && (r.endReason==='time'||r.endReason==='ended'));
+const running=()=>!!run;
 
-function save(){ try{ localStorage.setItem(LS, JSON.stringify({draw:drawInput.value, speed, tab:currentTab, open:openState})); }catch(e){} }
+function save(){
+  try{ localStorage.setItem(LS, JSON.stringify({
+    rounds:rounds.map(r=>({id:r.id,name:r.name,size:r.size,draw:r.draw,startPos:r.startPos,presses:r.presses,busts:r.busts,endReason:r.endReason,checked:r.checked})),
+    curId, speed, tab:currentTab, open:openState })); }catch(e){}
+}
 function load(){ try{ return JSON.parse(localStorage.getItem(LS)||'{}'); }catch(e){ return {}; } }
 
-/* tabs */
-const TABS=['s-score','s-sheet']; let currentTab='s-score';
+/* ---------- tabs ---------- */
+const TABS=['s-score','s-sheet','s-summary'];
 function showTab(id){
   id=String(id||'').replace(/^#/,''); if(!TABS.includes(id)) id='s-score';
   currentTab=id;
@@ -341,111 +402,158 @@ document.querySelectorAll('.tab').forEach((b,i,all)=>{
   });
 });
 
-/* collapsible rail groups */
-let openState={};
+/* ---------- collapsible rail groups ---------- */
 function applyOpen(root){ root.querySelectorAll('details[data-sec]').forEach(d=>{ const k=d.dataset.sec; if(k in openState) d.open=openState[k]; }); }
 document.addEventListener('toggle',e=>{ const d=e.target; if(d.matches&&d.matches('details[data-sec]')){ openState[d.dataset.sec]=d.open; save(); } },true);
 
-/* draw */
-function updateDraw(){
-  draw=Engine.parseDraw(drawInput.value);
-  drawInput.setAttribute('aria-invalid', draw.errors.length?'true':'false');
-  const al=$('drawAlerts');
-  al.innerHTML = draw.errors.map(m=>`<div class="alert">${esc(m)}</div>`).join('') + draw.warnings.map(m=>`<div class="alert info">${esc(m)}</div>`).join('');
-  if(!draw.errors.length && draw.tokens.length){
-    const pts=Engine.pageEvents(draw.tokens).length;
-    al.insertAdjacentHTML('beforeend',`<div class="hint">${draw.tokens.length} formations · ${pts} points per page</div>`);
+/* ---------- round list ---------- */
+function statusPill(r){
+  if(!r.presses.length) return '<span class="pill new">not scored</span>';
+  if(!isScored(r)) return '<span class="pill warn">incomplete</span>';
+  return r.checked ? '<span class="pill ok">checked</span>' : '<span class="pill st">scored</span>';
+}
+function renderRounds(){
+  const box=$('roundList');
+  box.classList.toggle('locked',running());
+  $('roundCount').textContent = rounds.length? `${rounds.length}/${MAX_ROUNDS}`:'';
+  $('clearBtn').hidden = !rounds.length;
+  if(!rounds.length){ box.innerHTML='<p class="hint">No rounds yet. Drop videos above; a file named like “1-Q-18 A.mp4” gets the draw 1-Q-18 automatically.</p>'; return; }
+  box.innerHTML=rounds.map((r,i)=>{
+    const sh=Engine.buildSheet(drawOf(r).tokens,r.presses,r.busts);
+    const d=r.draw?esc(r.draw.toUpperCase()):'<span style="color:var(--warn)">no draw</span>';
+    return `<div class="rrow${r.id===curId?' sel':''}" data-id="${r.id}" role="button" tabindex="0" title="${esc(r.name)}">
+      <span class="rn">R${i+1}</span>
+      <span class="rd">${d}<small>${statusPill(r)} ${r.file?'':'<b style="color:var(--warn)">video missing</b> · '}${esc(r.name)}</small></span>
+      <span class="rs">${isScored(r)?sh.score:''}</span>
+      <span class="rb"><button data-act="up" title="Move up" ${i===0?'disabled':''}>↑</button><button data-act="down" title="Move down" ${i===rounds.length-1?'disabled':''}>↓</button><button data-act="del" title="Remove round">✕</button></span>
+    </div>`;
+  }).join('');
+}
+$('roundList').addEventListener('click',e=>{
+  const row=e.target.closest('.rrow'); if(!row||running()) return;
+  const r=rounds.find(x=>x.id===row.dataset.id); if(!r) return;
+  const act=e.target.closest('button')&&e.target.closest('button').dataset.act;
+  const i=rounds.indexOf(r);
+  if(act==='up'&&i>0){ rounds.splice(i,1); rounds.splice(i-1,0,r); save(); renderAll(); return; }
+  if(act==='down'&&i<rounds.length-1){ rounds.splice(i,1); rounds.splice(i+1,0,r); save(); renderAll(); return; }
+  if(act==='del'){
+    if(r.presses.length && !confirm(`Remove round R${i+1} (${r.draw||r.name}) and its scoring?`)) return;
+    if(r.url && r.url.startsWith('blob:')) URL.revokeObjectURL(r.url);
+    rounds.splice(i,1);
+    if(curId===r.id){ curId = rounds[Math.min(i,rounds.length-1)]?.id || null; selectRound(curId,true); }
+    save(); renderAll(); return;
   }
-  renderChips(); updateStartBtn(); save();
-}
-function renderChips(){
-  const box=$('drawChips');
-  if(draw.errors.length){ box.innerHTML=''; return; }
-  box.innerHTML=draw.tokens.map(t=> t.type==='R'
-    ? `<span class="fchip rnd" title="${esc(RANDOMS[t.id])}">${t.id} · ${esc(RANDOMS[t.id])}</span>`
-    : `<span class="fchip blk" title="${esc(BLOCKS[t.id][0])} → ${esc(BLOCKS[t.id][1])}">${t.id} · ${esc(BLOCKS[t.id][0])}${BLOCKS[t.id][0]!==BLOCKS[t.id][1]?' → '+esc(BLOCKS[t.id][1]):''}</span>`).join('');
-}
-drawInput.addEventListener('input',updateDraw);
-$('resetBtn').addEventListener('click',()=>{ if(S.phase==='armed'||S.phase==='running') return; drawInput.value=EXAMPLE_DRAW; updateDraw(); });
-
-/* speed */
-document.querySelectorAll('input[name="speed"]').forEach(r=>r.addEventListener('change',()=>{
-  speed=parseFloat(r.value); video.playbackRate=speed; $('tSpeed').textContent=speed+'×'; save();
-  r.blur();
-}));
-function setSpeedRadio(v){ const r=[...document.querySelectorAll('input[name="speed"]')].find(x=>parseFloat(x.value)===v)||$('sp100'); r.checked=true; speed=parseFloat(r.value); $('tSpeed').textContent=speed+'×'; }
-
-/* video loading */
-function loadFile(f){
-  if(!f) return;
-  if(!(f.type.startsWith('video/') || /\.(mp4|mov|m4v|webm|mkv|avi)$/i.test(f.name))){ setScoreAlert(`“${esc(f.name)}” does not look like a video file.`); return; }
-  stopLoop();
-  if(curUrl && curUrl.startsWith('blob:')) URL.revokeObjectURL(curUrl);
-  curFile=f; loadAttempt=0;
-  setVideoSrc(URL.createObjectURL(f));
-  fileLabel=f.name;
-  $('fileName').textContent=f.name;
-  S={phase:'idle',startPos:null,presses:[],endReason:null};
-  videoLoaded=false;
-  setScoreAlert('');
-  renderAll();
-}
-video.addEventListener('loadedmetadata',()=>{
-  videoLoaded=true; video.hidden=false; drop.hidden=true; video.controls=true; video.playbackRate=speed;
-  if(loadAttempt>0) setScoreAlert('');
-  $('fileName').textContent=`${fileLabel} · ${fmtVT(video.duration)} · ${video.videoWidth}×${video.videoHeight}`;
-  renderAll();
+  if(r.id!==curId) selectRound(r.id);
 });
-/* Loading strategy: 1) blob: URL (fast, any size)  2) data: URL fallback, for hosts
-   whose security policy blocks blob: media (some embedded previews)  3) explain why. */
-let curFile=null, curUrl='', loadAttempt=0;
+$('roundList').addEventListener('keydown',e=>{ if((e.key==='Enter'||e.key===' ') && !running()){ const row=e.target.closest('.rrow'); if(row&&e.target===row){ e.preventDefault(); selectRound(row.dataset.id); } } });
+$('clearBtn').addEventListener('click',()=>{
+  if(running()) return;
+  if(!confirm('Remove all rounds and their scoring?')) return;
+  rounds.forEach(r=>{ if(r.url&&r.url.startsWith('blob:')) URL.revokeObjectURL(r.url); });
+  rounds=[]; curId=null; selectRound(null,true); save(); renderAll();
+});
+
+function selectRound(id,force){
+  if(running() && !force) return;
+  curId=id;
+  const r=cur();
+  drawInput.value = r? (r.draw||'') : '';
+  updateDrawUI();
+  showRoundVideo(r);
+  setScoreAlert('');
+  save(); renderAll();
+}
+
+/* ---------- adding / reattaching files ---------- */
+function isVideoFile(f){ return f.type.startsWith('video/') || /\.(mp4|mov|m4v|webm|mkv|avi)$/i.test(f.name); }
+function addFiles(list){
+  if(running()){ setScoreAlert('Finish the current run (or press Esc) before adding videos.'); return; }
+  const files=[...list].filter(isVideoFile);
+  const notes=[];
+  if(list.length && !files.length){ setScoreAlert('Those files do not look like videos.'); return; }
+  let firstNew=null;
+  files.sort((a,b)=>a.name.localeCompare(b.name,undefined,{numeric:true}));
+  for(const f of files){
+    const det=rounds.find(r=>!r.file && r.name===f.name && r.size===f.size);
+    if(det){ det.file=f; det.url=null; firstNew=firstNew||det; continue; }
+    const dup=rounds.find(r=>r.file && r.name===f.name && r.size===f.size);
+    if(dup){ notes.push(`“${esc(f.name)}” is already loaded as R${roundNo(dup)}.`); continue; }
+    if(rounds.length>=MAX_ROUNDS){ notes.push(`Only ${MAX_ROUNDS} rounds are allowed; “${esc(f.name)}” was not added.`); continue; }
+    const r={id:uid(),name:f.name,size:f.size,draw:Engine.drawFromFilename(f.name),startPos:null,presses:[],busts:[],endReason:null,checked:false,file:f,url:null};
+    rounds.push(r); firstNew=firstNew||r;
+  }
+  save();
+  const c=cur();
+  if(firstNew && (!c || !c.file || firstNew===c)) selectRound(firstNew.id,true); else renderAll();
+  if(notes.length) setScoreAlert(notes.join(' '));
+}
+
+/* ---------- video loading: blob: URL, data: URL fallback, diagnosis ---------- */
+let curUrl='', loadAttempt=0;
 const DATAURL_MAX=400*1024*1024;
 function setVideoSrc(u){ curUrl=u; video.src=u; video.load(); }
-function codecHint(f){
-  const ext=(f&&f.name.split('.').pop()||'').toLowerCase();
-  const probe=document.createElement('video');
-  if(ext==='mp4'||ext==='m4v'||ext==='mov'){
-    const h264=probe.canPlayType('video/mp4; codecs="avc1.640028"');
-    const hevc=probe.canPlayType('video/mp4; codecs="hvc1.1.6.L120.90"');
-    return {h264, hevc};
-  }
-  return null;
-}
-video.addEventListener('error',()=>{
-  if(!curFile) return;
-  const err=video.error, code=err?err.code:0, msg=err&&err.message?err.message:'';
-  // Retry once as a data: URL if the blob: URL was refused
-  if(loadAttempt===0 && curFile.size<=DATAURL_MAX){
-    loadAttempt=1;
-    setScoreAlert(`Loading “${esc(fileLabel)}” another way…`,'info');
-    const r=new FileReader();
-    r.onload=()=>{ if(curFile && loadAttempt===1) setVideoSrc(r.result); };
-    r.onerror=()=>showLoadError(code,msg);
-    r.readAsDataURL(curFile);
+function showRoundVideo(r){
+  stopLoop(); videoLoaded=false; lastAutoPos=null;
+  if(!r || !r.file){
+    curUrl=''; video.pause(); video.removeAttribute('src'); video.load();
+    video.hidden=true; drop.hidden=false;
+    $('dropTitle').textContent = r ? `Drop “${r.name}” to reattach it` : 'Drop round videos here';
+    $('dropSub').textContent = r ? 'The scoring of this round was kept, but the browser needs the video file again after a reload.' : 'or click to choose · MP4, MOV, WebM (whatever your browser can play) · up to 10 rounds';
     return;
   }
-  showLoadError(code,msg);
+  loadAttempt = r.dataUrl ? 1 : 0;
+  if(!r.url) r.url = r.dataUrl || URL.createObjectURL(r.file);
+  setVideoSrc(r.url);
+}
+video.addEventListener('loadedmetadata',()=>{
+  const r=cur(); if(!r) return;
+  videoLoaded=true; video.hidden=false; drop.hidden=true; video.controls=true; video.playbackRate=speed;
+  if(loadAttempt>0 && !run) setScoreAlert('');
+  const p = r.startPos!=null ? r.startPos : 0;
+  if(p>0){ video.currentTime=p; }
+  lastAutoPos=p;
+  renderAll();
 });
-function showLoadError(code,msg){
+function codecHint(f){
+  const ext=(f&&f.name.split('.').pop()||'').toLowerCase();
+  if(!['mp4','m4v','mov'].includes(ext)) return null;
+  return {h264:document.createElement('video').canPlayType('video/mp4; codecs="avc1.640028"')};
+}
+video.addEventListener('error',()=>{
+  const r=cur(); if(!r||!r.file||!curUrl) return;
+  const err=video.error, code=err?err.code:0, msg=err&&err.message?err.message:'';
+  if(loadAttempt===0 && r.file.size<=DATAURL_MAX){
+    loadAttempt=1;
+    setScoreAlert(`Loading “${esc(r.name)}” another way…`,'info');
+    const fr=new FileReader(), id=r.id;
+    fr.onload=()=>{ if(curId===id){ r.dataUrl=fr.result; if(r.url&&r.url.startsWith('blob:')) URL.revokeObjectURL(r.url); r.url=fr.result; setVideoSrc(fr.result); } };
+    fr.onerror=()=>showLoadError(r,code,msg);
+    fr.readAsDataURL(r.file);
+    return;
+  }
+  showLoadError(r,code,msg);
+});
+function showLoadError(r,code,msg){
   videoLoaded=false; video.hidden=true; drop.hidden=false;
   const names={1:'aborted',2:'network/read error',3:'decode error',4:'source not supported'};
-  const c=codecHint(curFile);
+  const c=codecHint(r.file);
   const framed=(()=>{ try{ return window.self!==window.top; }catch(e){ return true; } })();
-  let why='';
-  if(framed) why='This page is running inside an embedded preview, which can block local video playback. Download FS4wayScoring.html and open it directly in Chrome or Edge (double-click the file), or use the GitHub Pages link.';
-  else if(c && !c.h264) why='This browser reports no H.264 support. Use Chrome or Edge, or on Windows install the free “HEVC/H.264 video extensions” codec packs.';
-  else if(code===3) why='The file started to play but a frame could not be decoded. The file may be damaged or use an unusual encoding; re-export it as MP4 (H.264).';
-  else why='Try opening the page in Chrome or Edge. If it still fails, re-export the video as MP4 (H.264).';
-  setScoreAlert(`The browser can't play “${esc(fileLabel)}” (${names[code]||'unknown error'}${msg?': '+esc(msg):''}). ${why}`);
+  let why;
+  if(framed) why='This page is running inside an embedded preview, which can block local video playback. Open FS4wayScoring.html directly in Chrome or Edge, or use the GitHub Pages link.';
+  else if(c && !c.h264) why='This browser reports no H.264 support. Use Chrome or Edge.';
+  else if(code===3) why='A frame could not be decoded. The file may be damaged or unusually encoded; re-export it as MP4 (H.264).';
+  else why='Try Chrome or Edge. If it still fails, re-export the video as MP4 (H.264).';
+  setScoreAlert(`The browser can't play “${esc(r.name)}” (${names[code]||'unknown error'}${msg?': '+esc(msg):''}). ${why}`);
   renderAll();
 }
 video.addEventListener('ratechange',()=>{ if(Math.abs(video.playbackRate-speed)>1e-6) video.playbackRate=speed; });
 
+/* file pickers + drag and drop */
 const railDrop=$('browseBtn');
-railDrop.addEventListener('click',()=>$('fileInput').click());
-railDrop.addEventListener('keydown',e=>{ if(e.key===' '||(e.key==='Enter'&&S.phase!=='armed'&&S.phase!=='running')){ e.preventDefault(); $('fileInput').click(); } });
-drop.addEventListener('click',()=>$('fileInput').click());
-$('fileInput').addEventListener('change',e=>{ loadFile(e.target.files[0]); e.target.value=''; });
+railDrop.addEventListener('click',()=>{ if(!running()) $('fileInput').click(); });
+railDrop.addEventListener('keydown',e=>{ if(!running() && (e.key===' '||e.key==='Enter')){ e.preventDefault(); $('fileInput').click(); } });
+drop.addEventListener('click',()=>{ if(!running()) $('fileInput').click(); });
+$('fileInput').addEventListener('change',e=>{ addFiles(e.target.files); e.target.value=''; });
 let dragDepth=0;
 const isFileDrag=e=>e.dataTransfer && [...(e.dataTransfer.types||[])].includes('Files');
 function dragOff(){ dragDepth=0; stage.classList.remove('dragover'); document.body.classList.remove('dragging'); railDrop.classList.remove('hot'); }
@@ -453,169 +561,317 @@ window.addEventListener('dragenter',e=>{ if(!isFileDrag(e)) return; e.preventDef
 window.addEventListener('dragleave',e=>{ if(!isFileDrag(e)) return; dragDepth=Math.max(0,dragDepth-1); if(!dragDepth) dragOff(); });
 window.addEventListener('dragover',e=>{ if(!isFileDrag(e)) return; e.preventDefault(); e.dataTransfer.dropEffect='copy'; railDrop.classList.toggle('hot', railDrop.contains(e.target)); });
 window.addEventListener('dragend',dragOff);
-window.addEventListener('drop',e=>{ e.preventDefault(); dragOff();
-  if(S.phase==='armed'||S.phase==='running'){ setScoreAlert('Finish or restart the current scoring before loading another video.'); return; }
-  const f=e.dataTransfer.files&&e.dataTransfer.files[0]; loadFile(f); });
+window.addEventListener('drop',e=>{ e.preventDefault(); dragOff(); if(e.dataTransfer&&e.dataTransfer.files&&e.dataTransfer.files.length) addFiles(e.dataTransfer.files); });
 
-/* scoring */
-function updateStartBtn(){
-  const ok=videoLoaded && !draw.errors.length && draw.tokens.length;
-  startBtn.disabled=!ok;
-  startBtn.textContent = (S.phase==='idle') ? 'Start scoring' : 'Restart scoring';
-  drawInput.disabled = (S.phase==='armed'||S.phase==='running');
-  let hint='';
-  if(!videoLoaded) hint='Load a video first.';
-  else if(draw.errors.length||!draw.tokens.length) hint='Enter a valid draw first.';
-  if(hint) startBtn.title=hint; else startBtn.removeAttribute('title');
+/* ---------- draw ---------- */
+let draw=Engine.parseDraw('');
+function updateDrawUI(){
+  const r=cur();
+  draw=Engine.parseDraw(drawInput.value);
+  drawInput.disabled = !r || running();
+  $('drawLbl').textContent = r ? `R${roundNo(r)} sequence (randoms A–Q, blocks 1–22)` : 'Select or add a round first';
+  const empty=!r;
+  drawInput.setAttribute('aria-invalid', (!empty && draw.errors.length)?'true':'false');
+  const al=$('drawAlerts');
+  if(empty){ al.innerHTML=''; $('drawChips').innerHTML=''; return; }
+  al.innerHTML = draw.errors.map(m=>`<div class="alert">${esc(m)}</div>`).join('') + draw.warnings.map(m=>`<div class="alert info">${esc(m)}</div>`).join('');
+  if(!draw.errors.length && draw.tokens.length) al.insertAdjacentHTML('beforeend',`<div class="hint">${draw.tokens.length} formations · ${Engine.pageEvents(draw.tokens).length} points per page</div>`);
+  const box=$('drawChips');
+  box.innerHTML = draw.errors.length ? '' : draw.tokens.map(t=> t.type==='R'
+    ? `<span class="fchip rnd" title="${esc(RANDOMS[t.id])}">${t.id} · ${esc(RANDOMS[t.id])}</span>`
+    : `<span class="fchip blk" title="${esc(BLOCKS[t.id][0])} → ${esc(BLOCKS[t.id][1])}">${t.id} · ${esc(BLOCKS[t.id][0])}${BLOCKS[t.id][0]!==BLOCKS[t.id][1]?' → '+esc(BLOCKS[t.id][1]):''}</span>`).join('');
 }
+drawInput.addEventListener('input',()=>{
+  const r=cur(); if(!r||running()) return;
+  r.draw=drawInput.value.trim().toUpperCase();
+  updateDrawUI(); save(); renderAll();
+});
+
+/* ---------- speed ---------- */
+document.querySelectorAll('input[name="speed"]').forEach(r=>r.addEventListener('change',()=>{
+  speed=parseFloat(r.value); video.playbackRate=speed; $('tSpeed').textContent=speed+'×'; save(); r.blur(); renderAll();
+}));
+function setSpeedRadio(v){ const r=[...document.querySelectorAll('input[name="speed"]')].find(x=>parseFloat(x.value)===v)||$('sp100'); r.checked=true; speed=parseFloat(r.value); $('tSpeed').textContent=speed+'×'; }
+
+/* ---------- runs: scoring and bust check ---------- */
 startBtn.addEventListener('click',startScoring);
+bustBtn.addEventListener('click',startBustCheck);
+
+function snapshot(r){ return {startPos:r.startPos,presses:r.presses.slice(),busts:r.busts.slice(),endReason:r.endReason,checked:r.checked}; }
+function blurAll(){ if(document.activeElement && document.activeElement!==document.body) document.activeElement.blur(); }
+function playFrom(pos){
+  video.controls=false; video.playbackRate=speed;
+  const go=()=>{ video.play().catch(err=>setScoreAlert('Playback could not start: '+esc(err.message))); };
+  if(Math.abs(video.currentTime-pos)>0.001){ video.currentTime=pos; video.addEventListener('seeked',go,{once:true}); } else go();
+}
 
 function startScoring(){
-  if(startBtn.disabled) return;
-  if(S.phase==='idle' || S.startPos==null) S.startPos=video.currentTime;
-  S.presses=[]; S.endReason=null; S.phase='armed';
-  setScoreAlert('');
-  video.controls=false;
-  video.playbackRate=speed;
-  const go=()=>{ video.play().catch(err=>setScoreAlert('Playback could not start: '+esc(err.message))); };
-  if(Math.abs(video.currentTime-S.startPos)>0.001){ video.currentTime=S.startPos; video.addEventListener('seeked',go,{once:true}); } else go();
-  startBtn.blur(); if(document.activeElement && document.activeElement!==document.body) document.activeElement.blur();
-  showTab('s-score');
-  startLoop(); renderAll();
+  const r=cur(); if(startBtn.disabled||!r) return;
+  const restarting=!!run, snap=run?run.snapshot:snapshot(r);
+  if(run) abortRun(false);
+  // Start position: where the user has put the video, unless it is still where the tool left it
+  const userMoved = !restarting && (lastAutoPos==null || Math.abs(video.currentTime-lastAutoPos)>0.05);
+  if(r.startPos==null || userMoved) r.startPos=video.currentTime;
+  run={mode:'score',phase:'armed',snapshot:snap};
+  r.presses=[]; r.busts=[]; r.endReason=null; r.checked=false;
+  setScoreAlert(''); blurAll(); showTab('s-score');
+  playFrom(r.startPos); startLoop(); save(); renderAll();
+}
+function startBustCheck(){
+  const r=cur(); if(bustBtn.disabled||!r) return;
+  const snap=run?run.snapshot:snapshot(r);
+  if(run) abortRun(false);
+  run={mode:'bust',phase:'running',snapshot:snap};
+  r.busts=[]; r.checked=false;
+  setScoreAlert(''); blurAll(); showTab('s-score');
+  playFrom(Math.max(r.startPos||0, r.presses[0]-2));
+  startLoop(); save(); renderAll();
+}
+function abortRun(restore){
+  const r=cur();
+  if(run && r && restore){ Object.assign(r,run.snapshot); }
+  run=null; stopLoop(); video.pause(); video.controls=true; lastAutoPos=video.currentTime;
+  save(); renderAll();
 }
 
-function press(){
+function pressScore(r){
   const vt=video.currentTime;
-  if(S.phase==='armed'){
-    S.presses=[vt]; S.phase='running';
-  }else if(S.phase==='running'){
-    if(vt-S.presses[0] >= WORKING_TIME) { finish('time'); return; }
-    S.presses.push(vt);
-  }else return;
+  if(run.phase==='armed'){ r.presses=[vt]; run.phase='running'; }
+  else{
+    if(vt-r.presses[0] >= WORKING_TIME){ finish('time'); return; }
+    r.presses.push(vt);
+  }
+  flashOn(false); save(); renderAll();
+}
+function pressBust(r){
+  const k=Engine.pointAt(r.presses, video.currentTime);
+  if(k<1){ flashOn(true,'No point scored yet at this moment'); return; }
+  const i=r.busts.indexOf(k);
+  if(i>=0) r.busts.splice(i,1); else r.busts.push(k);
+  r.busts.sort((a,b)=>a-b);
+  flashOn(true); save(); renderAll();
+}
+let flashMsgTimer=0;
+function flashOn(warn,msg){
+  flash.style.boxShadow = warn?'inset 0 0 0 6px var(--warn)':'';
   flash.classList.add('on'); requestAnimationFrame(()=>requestAnimationFrame(()=>flash.classList.remove('on')));
-  renderAll();
+  if(msg){ setScoreAlert(msg,'info'); clearTimeout(flashMsgTimer); flashMsgTimer=setTimeout(()=>{ if(run) setScoreAlert(''); },1500); }
 }
 
 window.addEventListener('keydown',e=>{
+  if(!run) return;
+  if(e.key==='Escape'){ e.preventDefault(); abortRun(true); setScoreAlert('Run cancelled; the round is back as it was before.','info'); return; }
   if(e.key!=='Enter' && e.code!=='NumpadEnter') return;
-  if(S.phase!=='armed' && S.phase!=='running') return;
   e.preventDefault(); e.stopPropagation();
   if(e.repeat) return;
-  press();
+  const r=cur(); if(!r) return;
+  if(run.mode==='score') pressScore(r); else pressBust(r);
 },true);
 
 function finish(reason){
-  if(S.phase==='done') return;
-  const prev=S.phase;
-  S.phase='done'; S.endReason = (prev==='armed' && reason!=='time') ? 'noexit' : reason;
-  stopLoop();
-  video.pause();
-  if(reason==='time' && S.presses.length){
-    const tEnd=S.presses[0]+WORKING_TIME;
-    if(isFinite(video.duration)) video.currentTime=Math.min(tEnd, video.duration);
+  const r=cur(); if(!run||!r) return;
+  const mode=run.mode, phase=run.phase;
+  run=null; stopLoop(); video.pause();
+  if(mode==='score'){
+    r.endReason = (phase==='armed') ? null : reason;
+    if(phase==='armed'){ r.presses=[]; }
+  }else{
+    r.checked = true;
   }
+  if(r.presses.length && reason==='time'){
+    const tEnd=r.presses[0]+WORKING_TIME;
+    if(isFinite(video.duration)) video.currentTime=Math.min(tEnd,video.duration);
+    lastAutoPos=Math.min(tEnd,video.duration||tEnd);
+  }else lastAutoPos=video.currentTime;
   video.controls=true;
-  renderAll();
-  if(S.endReason==='time') setScoreAlert(`Working time over at 35.00 s. Score: <b>${S.presses.length-1}</b> points. <button class="btn small" id="goSheet" type="button">Open score sheet</button>`, 'ok');
-  else if(S.endReason==='ended') setScoreAlert(`The video ended ${fmt(video.duration - S.presses[0])} s after exit, before the 35 s working time was over. The score covers the visible part only: <b>${S.presses.length-1}</b> points. <button class="btn small" id="goSheet" type="button">Open score sheet</button>`);
-  else if(S.endReason==='noexit') setScoreAlert('The video ended before exit was marked. Press Restart scoring and hit Enter at exit.');
-  const g=$('goSheet'); if(g) g.addEventListener('click',()=>showTab('s-sheet'));
+  save(); renderAll();
+  const sh=Engine.buildSheet(drawOf(r).tokens,r.presses,r.busts);
+  const R=`R${roundNo(r)}`;
+  if(mode==='score'){
+    if(phase==='armed') setScoreAlert('The video ended before exit was marked. Scrub to before exit and press Start scoring again.');
+    else if(reason==='time') setScoreAlert(`${R}: working time over at 35.00 s. <b>${sh.points}</b> points. Next: press <b>Check busts</b> to mark busts, or pick another round. <button class="btn small" data-go="s-sheet" type="button">Open round sheet</button>`,'ok');
+    else setScoreAlert(`${R}: the video ended ${fmt(video.duration-r.presses[0])} s after exit, before 35 s of working time. Score covers the visible part: <b>${sh.points}</b> points. <button class="btn small" data-go="s-sheet" type="button">Open round sheet</button>`);
+  }else{
+    setScoreAlert(`${R}: bust check done. ${sh.busts} bust${sh.busts===1?'':'s'} marked · score <b>${sh.score}</b> (${sh.points} − ${sh.busts}). <button class="btn small" data-go="s-sheet" type="button">Open round sheet</button> <button class="btn small" data-go="s-summary" type="button">Summary</button>`,'ok');
+  }
 }
+document.addEventListener('click',e=>{ const b=e.target.closest('[data-go]'); if(b) showTab(b.dataset.go); });
 
-function startLoop(){ stopLoop(); const tick=()=>{ loopTick(); if(S.phase==='armed'||S.phase==='running') raf=requestAnimationFrame(tick); }; raf=requestAnimationFrame(tick); }
+function startLoop(){ stopLoop(); const tick=()=>{ loopTick(); if(run) raf=requestAnimationFrame(tick); }; raf=requestAnimationFrame(tick); }
 function stopLoop(){ if(raf) cancelAnimationFrame(raf); raf=0; }
 function loopTick(){
-  if(S.phase==='running' && video.currentTime - S.presses[0] >= WORKING_TIME){ finish('time'); return; }
-  if((S.phase==='running'||S.phase==='armed') && video.ended){ finish('ended'); return; }
+  const r=cur(); if(!run||!r) return;
+  if(run.phase==='running' && r.presses.length && video.currentTime - r.presses[0] >= WORKING_TIME){ finish('time'); return; }
+  if(video.ended){ finish('ended'); return; }
   renderLive();
 }
-video.addEventListener('ended',()=>{ if(S.phase==='running'||S.phase==='armed') finish('ended'); });
-video.addEventListener('pause',()=>{ if((S.phase==='running'||S.phase==='armed') && !video.ended && !video.seeking){ video.play().catch(()=>{}); } });
+video.addEventListener('ended',()=>{ if(run) finish('ended'); });
+video.addEventListener('pause',()=>{ if(run && !video.ended && !video.seeking) video.play().catch(()=>{}); });
 
 function setScoreAlert(html,kind){ $('scoreAlerts').innerHTML = html ? `<div class="alert${kind?' '+kind:''}">${html}</div>` : ''; }
 
-/* rendering */
-function workingTime(){
-  if(!S.presses.length) return null;
-  const t = (S.phase==='done' && S.endReason==='time') ? WORKING_TIME : Math.min(WORKING_TIME, Math.max(0, video.currentTime - S.presses[0]));
-  return t;
+/* ---------- rendering ---------- */
+function workingTime(r){
+  if(!r||!r.presses.length) return null;
+  if(!run && r.endReason==='time' && lastAutoPos!=null && Math.abs(video.currentTime-(r.presses[0]+WORKING_TIME))<0.05) return WORKING_TIME;
+  if(!videoLoaded) return r.endReason==='time'?WORKING_TIME:null;
+  return Math.min(WORKING_TIME, Math.max(0, video.currentTime - r.presses[0]));
 }
 function renderLive(){
-  const wt=workingTime();
-  const frozen = S.phase==='done' && S.endReason==='time';
-  overlay.hidden = !(S.phase!=='idle');
+  const r=cur();
+  const wt=workingTime(r);
+  const sh=r?Engine.buildSheet(drawOf(r).tokens,r.presses,r.busts):null;
+  const frozen = !run && r && r.endReason==='time' && wt===WORKING_TIME;
+  overlay.hidden = !(r && videoLoaded && (run || r.presses.length));
   overlay.classList.toggle('frozen',frozen);
-  overlay.innerHTML = wt==null ? `—.— s<small>waiting for exit</small>` : `${fmt(wt)} s<small>${frozen?'frozen · time':`${S.presses.length-1} pts`}</small>`;
+  overlay.classList.toggle('bustmode',!!run&&run.mode==='bust');
+  let tgt='';
+  if(run&&run.mode==='bust'&&r){
+    const k=Engine.pointAt(r.presses,video.currentTime);
+    tgt = k? `<span class="tgt">Enter marks #${k} ${esc(sh.rows[k].label)}${r.busts.includes(k)?' · BUST':''}</span>` : '<span class="tgt">waiting for first point</span>';
+  }
+  overlay.innerHTML = wt==null ? `—.— s<small>${run&&run.mode==='score'?'waiting for exit':''}</small>` : `${fmt(wt)} s<small>${frozen?'frozen · time':(run&&run.mode==='bust'?'bust check':`${sh.points} pts`)}</small>${tgt}`;
   $('progBar').style.width = wt==null?'0':(100*wt/WORKING_TIME)+'%';
   $('tTime').textContent = wt==null?'—':fmt(wt)+' s';
   $('tTimeS').textContent = wt==null ? 'of 35.00 s' : `${fmt(WORKING_TIME-wt)} s left`;
+  if(run&&run.mode==='bust'){
+    const k=Engine.pointAt(r.presses,video.currentTime);
+    $('tNextH').textContent='Enter marks bust on';
+    $('tNext').textContent = k? `#${k} ${Engine.pointEvent(drawOf(r).tokens,k)?.short||''}` : '—';
+    $('tNextS').textContent = k? `${sh.rows[k].label} · ${sh.rows[k].formation}` : 'no point yet';
+    highlightLog(k);
+  }
 }
 function renderAll(){
-  updateStartBtn();
-  const phaseText={idle: videoLoaded?'Ready':'Load a video', armed:'Scoring · waiting for exit', running:'Scoring', done:'Complete'}[S.phase];
+  const r=cur();
+  renderRounds();
+  updateDrawUI();
+  // buttons
+  const drawOk = r && !drawOf(r).errors.length && drawOf(r).tokens.length;
+  startBtn.disabled = !(r && videoLoaded && drawOk);
+  startBtn.textContent = (run&&run.mode==='score') ? 'Restart scoring' : (r && r.presses.length ? 'Re-score' : 'Start scoring');
+  startBtn.classList.toggle('running',!!run&&run.mode==='score');
+  bustBtn.disabled = !(r && videoLoaded && isScored(r) && !(run&&run.mode==='score'));
+  bustBtn.textContent = (run&&run.mode==='bust') ? 'Restart check' : (r&&r.checked ? 'Re-check busts' : 'Check busts');
+  bustBtn.classList.toggle('running',!!run&&run.mode==='bust');
+  let hint;
+  if(!rounds.length) hint='Add round videos first.';
+  else if(!r) hint='Select a round in the list.';
+  else if(!r.file) hint='Drop this round’s video file again to continue.';
+  else if(!drawOk) hint='Enter a valid draw for this round.';
+  else if(run&&run.mode==='score') hint='<span class="kbd">Enter</span> at exit, then at each scoring formation. <span class="kbd">Esc</span> cancels and restores the round.';
+  else if(run&&run.mode==='bust') hint='Each <span class="kbd">Enter</span> marks the point currently shown (the last scored one) as a bust; press again on the same point to clear it. <span class="kbd">Esc</span> cancels.';
+  else if(!r.presses.length) hint='Scrub the video to a few seconds before exit, then press Start scoring. Press <span class="kbd">Enter</span> at exit, then at each scoring formation.';
+  else hint='Check busts replays the round from just before exit; mark each busted point with <span class="kbd">Enter</span>. Re-score clears points and busts (scrub first to change the start).';
+  $('startHint').innerHTML=hint;
+  // head + tiles
+  const R=r?`R${roundNo(r)}`:'';
+  $('scoreTitle').textContent = r ? `${R} · ${r.draw?r.draw.toUpperCase():'no draw'}` : 'Round video';
+  const phaseText = run ? (run.mode==='bust'?'Bust check':(run.phase==='armed'?'Scoring · waiting for exit':'Scoring')) : (!r?'No round':(!videoLoaded?(r.file?'Loading…':'Video missing'):(isScored(r)?(r.checked?'Scored · bust-checked':'Scored'):'Ready')));
   $('phaseLabel').textContent = phaseText + (videoLoaded?` · ${speed}×`:'');
-  const pts=Math.max(0,S.presses.length-1);
-  $('tPts').textContent=pts;
-  // next expected
-  let nt='—', ns=' ';
-  if(S.phase==='armed'){ nt='Exit'; ns='Start of round'; }
-  else if(S.phase==='running' && !draw.errors.length){ const e=Engine.pointEvent(draw.tokens,pts+1); nt=e.short; ns=`${e.label} · ${e.formation}`; }
-  else if(S.phase==='done'){ nt='Done'; ns=`${pts} points`; }
-  $('tNext').textContent=nt; $('tNextS').textContent=ns;
-  // highlight next in draw chips
-  highlightChips();
+  const sh=r?Engine.buildSheet(drawOf(r).tokens,r.presses,r.busts):{points:0,busts:0,score:0,rows:[]};
+  $('tPts').textContent = sh.score;
+  $('tPtsS').textContent = `${sh.points} points − ${sh.busts} bust${sh.busts===1?'':'s'}`;
+  if(!(run&&run.mode==='bust')){
+    $('tNextH').textContent='Next Enter';
+    let nt='—', ns=' ';
+    if(run&&run.phase==='armed'){ nt='Exit'; ns='Start of round'; }
+    else if(run&&run.mode==='score'&&drawOk){ const e=Engine.pointEvent(drawOf(r).tokens,sh.points+1); nt=e.short; ns=`${e.label} · ${e.formation}`; }
+    else if(r&&isScored(r)){ nt='Done'; ns=r.checked?'bust check done':'run Check busts next'; }
+    $('tNext').textContent=nt; $('tNextS').textContent=ns;
+  }
+  highlightChips(r,sh);
   renderLive();
-  renderLiveLog();
-  renderSheet();
+  renderLiveLog(r,sh);
+  renderSheet(r,sh);
+  renderSummary();
 }
-function highlightChips(){
+function highlightChips(r,sh){
   const chips=[...$('drawChips').children]; chips.forEach(c=>c.classList.remove('next','done'));
-  if(S.phase!=='running' || draw.errors.length) return;
-  const e=Engine.pointEvent(draw.tokens,S.presses.length); // next point index = presses.length
-  if(!e) return;
+  if(!(run&&run.mode==='score'&&run.phase==='running') || !r) return;
+  const e=Engine.pointEvent(drawOf(r).tokens,sh.points+1); if(!e) return;
   chips.forEach((c,i)=>{ if(i<e.tok) c.classList.add('done'); if(i===e.tok) c.classList.add('next'); });
 }
 const KIND_PILL={st:['st','Start'],rnd:['rnd','Random'],bs:['bs','Block start'],be:['be','Block end']};
-function renderLiveLog(){
+function renderLiveLog(r,sh){
   const box=$('liveLog');
-  if(!S.presses.length){ box.innerHTML=`<div class="empty">${S.phase==='armed'?'Press Enter at exit.':'No presses yet.'}</div>`; return; }
-  const sh=Engine.buildSheet(draw.tokens,S.presses);
-  const rows=sh.rows.slice().reverse().map(r=>`<tr><td>${r.n}</td><td class="l"><span class="pill ${KIND_PILL[r.kind][0]}">${KIND_PILL[r.kind][1]}</span></td><td class="l txt">${esc(r.label)}</td><td>${fmt(r.wt)}</td><td>${r.split==null?'—':fmt(r.split)}</td></tr>`).join('');
-  box.innerHTML=`<table><thead><tr><th>#</th><th class="l">Type</th><th class="l">Event</th><th>Work t (s)</th><th>Split (s)</th></tr></thead><tbody>${rows}</tbody></table>`;
+  if(!r||!r.presses.length){ box.innerHTML=`<div class="empty">${run&&run.phase==='armed'?'Press Enter at exit.':'No presses yet.'}</div>`; return; }
+  const rows=sh.rows.slice().reverse().map(x=>`<tr data-n="${x.n}" class="${x.bust?'busted':''}"><td>${x.n}</td><td class="l"><span class="pill ${KIND_PILL[x.kind][0]}">${KIND_PILL[x.kind][1]}</span></td><td class="l txt ev">${esc(x.label)}</td><td>${fmt(x.wt)}</td><td>${x.split==null?'—':fmt(x.split)}</td><td class="l">${x.bust?'<span class="pill bust">Bust</span>':''}</td></tr>`).join('');
+  box.innerHTML=`<table><thead><tr><th>#</th><th class="l">Type</th><th class="l">Event</th><th>Work t (s)</th><th>Split (s)</th><th class="l">Bust</th></tr></thead><tbody>${rows}</tbody></table>`;
 }
-function renderSheet(){
-  const sh=Engine.buildSheet(draw.tokens,S.presses);
-  const done=S.phase==='done' && S.presses.length;
-  $('sheetBadge').textContent = done? String(sh.points) : '';
-  $('sheetEyebrow').textContent = done ? `${draw.tokens.map(t=>t.id).join('-')} · ${sh.points} pts` : (S.phase==='idle'?'not scored':'scoring in progress');
+function highlightLog(k){ $('liveLog').querySelectorAll('tr[data-n]').forEach(tr=>tr.classList.toggle('cur', +tr.dataset.n===k && k>0)); }
+
+function renderSheet(r,sh){
+  const done=r&&isScored(r);
+  $('sheetBadge').textContent = done? String(sh.score) : '';
+  $('sheetTitle').textContent = r ? `Round sheet · R${roundNo(r)}` : 'Round sheet';
+  $('sheetEyebrow').textContent = !r ? '—' : (done ? `${(r.draw||'').toUpperCase()} · ${sh.score} pts` : (r.presses.length?'scoring in progress':'not scored'));
   const al=$('sheetAlerts'); al.innerHTML='';
-  if(!S.presses.length){ $('sheetTiles').innerHTML=''; $('sheetTable').innerHTML='<div class="empty">Score a round to see the sheet.</div>'; return; }
-  if(!done) al.innerHTML='<div class="alert info">Scoring is still running. The sheet is final once the frame freezes at 35 s.</div>';
-  if(S.endReason==='ended') al.innerHTML='<div class="alert">The video ended before 35 s of working time. The score covers only the visible part.</div>';
+  if(!r||!r.presses.length){ $('sheetTiles').innerHTML=''; $('sheetTable').innerHTML='<div class="empty">Score a round to see its sheet.</div>'; return; }
+  if(!done) al.innerHTML='<div class="alert info">Scoring is still running or was not finished.</div>';
+  else if(!r.checked) al.innerHTML='<div class="alert info">Not bust-checked yet. Press Check busts to replay the round and mark busts with Enter, or click Bust buttons below.</div>';
+  if(r.endReason==='ended') al.insertAdjacentHTML('beforeend','<div class="alert">The video ended before 35 s of working time. The score covers only the visible part.</div>');
   $('sheetTiles').innerHTML=[
-    ['Score',sh.points+' pts',`${sh.pages} full page${sh.pages===1?'':'s'} · ${sh.evLen} pts/page`],
+    ['Score',`${sh.score} pts`,`${sh.points} points − ${sh.busts} bust${sh.busts===1?'':'s'}`],
     ['Avg time / point',sh.avg==null?'—':fmt(sh.avg)+' s','exit to last point ÷ points'],
-    ['Exit → first point',sh.firstPoint==null?'—':fmt(sh.firstPoint)+' s','time to first scoring formation'],
+    ['Exit → first point',sh.firstPoint==null?'—':fmt(sh.firstPoint)+' s',`${sh.pages} full page${sh.pages===1?'':'s'} · ${sh.evLen} pts/page`],
     ['Fastest / slowest',sh.fastest==null?'—':`${fmt(sh.fastest)} / ${fmt(sh.slowest)}`,'split between presses, s']
   ].map(([h,v,s])=>`<div class="tile"><h4>${h}</h4><div class="v">${v}</div><div class="s">${s}</div></div>`).join('');
-  const rows=sh.rows.map((r,i)=>{
-    const sep = r.page && r.idxInPage===0 && r.page>1 ? ' page-sep':'';
-    return `<tr class="${r.kind==='st'?'start':''}${sep}"><td>${r.n}</td><td class="l"><span class="pill ${KIND_PILL[r.kind][0]}">${KIND_PILL[r.kind][1]}</span></td><td class="l txt">${esc(r.label)}</td><td class="l txt">${esc(r.formation)}</td><td>${r.page==null?'—':r.page}</td><td>${fmtVT(r.vt)}</td><td>${fmt(r.wt)}</td><td>${r.split==null?'—':fmt(r.split)}</td><td>${r.n===0?'—':r.n}</td></tr>`;
+  const lock=!!run;
+  const rows=sh.rows.map(x=>{
+    const sep = x.page && x.idxInPage===0 && x.page>1 ? ' page-sep':'';
+    const bcell = x.n===0 ? '' : `<button class="bt${x.bust?' on':''}" data-bust="${x.n}" ${lock?'disabled':''} title="Toggle bust">${x.bust?'Bust':'OK'}</button>`;
+    return `<tr class="${x.kind==='st'?'start':''}${sep}${x.bust?' busted':''}"><td>${x.n}</td><td class="l"><span class="pill ${KIND_PILL[x.kind][0]}">${KIND_PILL[x.kind][1]}</span></td><td class="l txt ev">${esc(x.label)}</td><td class="l txt">${esc(x.formation)}</td><td>${x.page==null?'—':x.page}</td><td>${fmtVT(x.vt)}</td><td>${fmt(x.wt)}</td><td>${x.split==null?'—':fmt(x.split)}</td><td class="l">${bcell}</td><td>${x.n===0?'—':x.pts}</td></tr>`;
   }).join('');
-  $('sheetTable').innerHTML=`<table><thead><tr><th>#</th><th class="l">Type</th><th class="l">Event</th><th class="l">Formation</th><th>Page</th><th>Video time</th><th>Working time (s)</th><th>Split (s)</th><th>Points</th></tr></thead><tbody>${rows}</tbody><tfoot><tr><td></td><td class="l txt" colspan="7"><b>Total</b> — ${S.presses.length} Enter presses − 1 exit</td><td><b>${sh.points}</b></td></tr></tfoot></table>`;
+  $('sheetTable').innerHTML=`<table><thead><tr><th>#</th><th class="l">Type</th><th class="l">Event</th><th class="l">Formation</th><th>Page</th><th>Video time</th><th>Working time (s)</th><th>Split (s)</th><th class="l">Bust</th><th>Score</th></tr></thead><tbody>${rows}</tbody><tfoot><tr><td></td><td class="l txt" colspan="8"><b>Total</b> — ${r.presses.length} Enter presses − 1 exit = ${sh.points} points, − ${sh.busts} bust${sh.busts===1?'':'s'}</td><td><b>${sh.score}</b></td></tr></tfoot></table>`;
 }
+$('sheetTable').addEventListener('click',e=>{
+  const b=e.target.closest('button[data-bust]'); const r=cur(); if(!b||!r||run) return;
+  const k=+b.dataset.bust, i=r.busts.indexOf(k);
+  if(i>=0) r.busts.splice(i,1); else { r.busts.push(k); r.busts.sort((a,c)=>a-c); }
+  save(); renderAll();
+});
 
-/* init */
+function renderSummary(){
+  const scored=rounds.filter(isScored);
+  const data=rounds.map(r=>({r,sh:Engine.buildSheet(drawOf(r).tokens,r.presses,r.busts)}));
+  const sd=data.filter(d=>isScored(d.r));
+  const avgScore=Engine.average(sd.map(d=>d.sh.score));
+  $('sumBadge').textContent = avgScore==null?'':fmt1(avgScore);
+  $('sumEyebrow').textContent = rounds.length? `${scored.length} of ${rounds.length} rounds scored` : '—';
+  const al=$('sumAlerts'); al.innerHTML='';
+  if(!rounds.length){ $('sumTiles').innerHTML=''; $('sumTable').innerHTML='<div class="empty">No rounds yet.</div>'; return; }
+  const unchecked=sd.filter(d=>!d.r.checked).length;
+  if(unchecked) al.innerHTML=`<div class="alert info">${unchecked} scored round${unchecked===1?' is':'s are'} not bust-checked yet.</div>`;
+  const best = sd.length? sd.reduce((a,b)=>b.sh.score>a.sh.score?b:a) : null;
+  const worst= sd.length? sd.reduce((a,b)=>b.sh.score<a.sh.score?b:a) : null;
+  $('sumTiles').innerHTML=[
+    ['Average score',avgScore==null?'—':fmt1(avgScore),`over ${sd.length} scored round${sd.length===1?'':'s'}`],
+    ['Total score',sd.length?String(sd.reduce((a,d)=>a+d.sh.score,0)):'—',`raw ${sd.reduce((a,d)=>a+d.sh.points,0)} − ${sd.reduce((a,d)=>a+d.sh.busts,0)} busts`],
+    ['Best round',best?`${best.sh.score}`:'—',best?`R${roundNo(best.r)} · ${(best.r.draw||'').toUpperCase()}`:' '],
+    ['Worst round',worst?`${worst.sh.score}`:'—',worst?`R${roundNo(worst.r)} · ${(worst.r.draw||'').toUpperCase()}`:' ']
+  ].map(([h,v,s])=>`<div class="tile"><h4>${h}</h4><div class="v">${v}</div><div class="s">${esc(s)}</div></div>`).join('');
+  const rows=data.map(({r,sh})=>{
+    const ok=isScored(r);
+    return `<tr class="clickable" data-open="${r.id}"><td class="l">R${roundNo(r)}</td><td class="l">${esc((r.draw||'—').toUpperCase())}</td><td class="l txt" style="max-width:260px;overflow:hidden;text-overflow:ellipsis">${esc(r.name)}</td><td>${ok?sh.points:'—'}</td><td>${ok?sh.busts:'—'}</td><td><b>${ok?sh.score:'—'}</b></td><td>${ok?fmt(sh.firstPoint):'—'}</td><td>${ok?fmt(sh.avg):'—'}</td><td class="l">${statusPill(r)}</td></tr>`;
+  }).join('');
+  const avg=k=>{ const v=Engine.average(sd.map(d=>d.sh[k]).filter(x=>x!=null)); return v==null?'—':(k==='firstPoint'||k==='avg'?fmt(v):fmt1(v)); };
+  $('sumTable').innerHTML=`<table><thead><tr><th class="l">Round</th><th class="l">Draw</th><th class="l">Video</th><th>Points</th><th>Busts</th><th>Score</th><th>Exit → 1st (s)</th><th>Avg / point (s)</th><th class="l">Status</th></tr></thead><tbody>${rows}</tbody><tfoot><tr class="avg"><td class="l txt" colspan="3">Average of ${sd.length} scored round${sd.length===1?'':'s'}</td><td>${avg('points')}</td><td>${avg('busts')}</td><td><b>${avgScore==null?'—':fmt1(avgScore)}</b></td><td>${avg('firstPoint')}</td><td>${avg('avg')}</td><td></td></tr></tfoot></table>`;
+}
+$('sumTable').addEventListener('click',e=>{ const tr=e.target.closest('tr[data-open]'); if(!tr||run) return; selectRound(tr.dataset.open); showTab('s-sheet'); });
+
+/* ---------- init ---------- */
 const st=load();
 openState=st.open||{};
 applyOpen(document);
-drawInput.value = st.draw!=null && st.draw!=='' ? st.draw : EXAMPLE_DRAW;
+rounds=(st.rounds||[]).slice(0,MAX_ROUNDS).map(r=>Object.assign({startPos:null,presses:[],busts:[],endReason:null,checked:false,draw:''},r,{file:null,url:null}));
 setSpeedRadio(st.speed||1);
-updateDraw();
+curId = rounds.find(r=>r.id===st.curId)? st.curId : (rounds[0]?.id||null);
+selectRound(curId,true);
 showTab(location.hash || st.tab || 's-score');
 renderAll();
 
-window.FS4Scorer={Engine, state:()=>S};
+window.FS4Scorer={Engine, rounds:()=>rounds, current:cur, run:()=>run};
 })();
 </script>
 </body>
