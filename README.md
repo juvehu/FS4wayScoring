@@ -20,7 +20,7 @@ The same instructions are in the tool's **Instructions** tab.
 9. **Replay scored:** plays the trimmed section of a scored round with a live score counter (score, points, busts, last formation, working time) in the top-right corner. It stops and freezes at 35.00 s of working time. Space pauses, F toggles full screen (the counter stays visible), Esc stops.
 10. **Esc** cancels a run and restores the round as it was.
 11. **Round sheet** lists every press with its event, formation, page, video time, working time, split, bust flag and running score. **Summary** shows each round's points, busts and score, plus the average score over all scored rounds.
-12. **Block times** lists every block done in the scored rounds with its time from Block Start to Block End, and the average, fastest and slowest time per block (clean blocks only; busted ones are listed but not averaged).
+12. **Block times** shows the average, fastest and slowest time per block, and a table with a fixed row for each block 1–22 and one column per completed block (round shown with each time). **Copy table** on the Summary and Block times tables copies them to the clipboard for Excel, Google Sheets or Word. Blocks and randoms are shown by number and letter only.
 
 Times use the video's own clock, so scoring in slow motion (0.75×, 0.5×, 0.25×) gives the same times as real time.
 

@@ -203,7 +203,21 @@ tr.clickable{cursor:pointer}
 .trimbar.locked .trim-btns button{pointer-events:none;opacity:.45}
 .trim-btns{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
 .trim-sep{flex:0 0 10px}
-h3.sub{font-family:var(--f-display);font-weight:600;font-size:.98rem;margin:6px 0 -4px}
+h3.sub{font-family:var(--f-display);font-weight:600;font-size:.98rem;margin:0}
+.tblhead{display:flex;align-items:center;gap:12px;margin:6px 0 -6px}
+.tblhead .copybtn{margin-left:auto}
+.copybtn.done{border-color:var(--ok);color:var(--ok)}
+table.matrix{width:auto}
+table.matrix th{min-width:70px}
+table.matrix th:first-child,table.matrix th:nth-child(2){min-width:0}
+table.matrix td.bt-cell{min-width:70px;text-align:right}
+table.matrix td.bt-cell sup{font-size:.62rem;color:var(--muted);margin-left:3px;font-family:var(--f-mono)}
+table.matrix td.bt-cell.bz{color:var(--warn);text-decoration:line-through}
+table.matrix td.bt-cell.clickable{cursor:pointer}
+table.matrix td.bt-cell.clickable:hover{background:var(--accent-soft)}
+table.matrix tr.none td{color:var(--muted)}
+table.matrix td.bt-cell.fast{box-shadow:inset 0 -2px 0 var(--ok)}
+table.matrix td.bt-cell.slow{box-shadow:inset 0 -2px 0 var(--warn)}
 .bar{display:inline-block;vertical-align:middle;height:8px;border-radius:2px;background:var(--ch4);margin-right:8px;opacity:.75}
 .bar.bust{background:var(--warn)}
 td.barcell{min-width:180px;text-align:left}
@@ -369,6 +383,7 @@ input.txt.name{text-transform:none;font-family:var(--f-body);font-size:.98rem;le
       <div class="card-head"><h2 id="sumHead">Summary of all rounds</h2><span class="eyebrow" id="sumEyebrow">—</span></div>
       <div class="alerts" id="sumAlerts"></div>
       <div class="tiles" id="sumTiles"></div>
+      <div class="tblhead"><h3 class="sub">Rounds</h3><button class="btn small copybtn" type="button" data-copy="sumTable" data-title="Summary">Copy table</button></div>
       <div class="tbl-wrap" id="sumTable"><div class="empty">No rounds yet.</div></div>
     </section>
 
@@ -376,9 +391,9 @@ input.txt.name{text-transform:none;font-family:var(--f-body);font-size:.98rem;le
       <div class="card-head"><h2>Block times</h2><span class="eyebrow" id="blkEyebrow">—</span></div>
       <div class="alerts" id="blkAlerts"></div>
       <div class="tiles" id="blkTiles"></div>
-      <h3 class="sub">Average per block</h3>
+      <div class="tblhead"><h3 class="sub">Average per block</h3><button class="btn small copybtn" type="button" data-copy="blkAvgTable" data-title="Average per block">Copy table</button></div>
       <div class="tbl-wrap" id="blkAvgTable"><div class="empty">No blocks completed yet.</div></div>
-      <h3 class="sub">All blocks done</h3>
+      <div class="tblhead"><h3 class="sub">All blocks done</h3><button class="btn small copybtn" type="button" data-copy="blkListTable" data-title="All blocks done">Copy table</button></div>
       <div class="tbl-wrap" id="blkListTable"><div class="empty">No blocks completed yet.</div></div>
     </section>
 
@@ -451,7 +466,8 @@ input.txt.name{text-transform:none;font-family:var(--f-body);font-size:.98rem;le
         <ul>
           <li><b>Round sheet</b>: every Enter press of the selected round. Video time is the position in the file; working time counts from the exit press; split is the time since the previous press.</li>
           <li><b>Summary</b>: points, busts and score of every round, time from exit to the first point, average time per point, and the average over all rounds scored through to 35 s (or to the end of a short video). Click a row to open that round.</li>
-          <li><b>Block times</b>: every block done, timed from its Block Start press to its Block End press, plus the average, fastest and slowest per block. Busted blocks are listed but left out of the averages; a block started but not finished before 35 s is listed as not finished.</li>
+          <li><b>Block times</b>: every block done, timed from its Block Start press to its Block End press. <i>Average per block</i> gives the average, fastest and slowest per block. <i>All blocks done</i> has a fixed row for each block 1–22 and one column per completed block, in round order; the small R-number shows the round, hovering shows the page and times, and clicking a time opens that round. Busted blocks are struck through and left out of the averages; the fastest and slowest clean time of a block are underlined green and orange. A block started but not finished before 35 s is not listed.</li>
+          <li><b>Copy table</b> on the Summary and Block times tables copies the table to the clipboard, ready to paste into Excel, Google Sheets or Word. In the copied block times a busted time is marked with "B".</li>
         </ul>
 
         <h3>Keyboard</h3>
@@ -904,8 +920,8 @@ function updateDrawUI(){
   if(!draw.errors.length && draw.tokens.length) al.insertAdjacentHTML('beforeend',`<div class="hint">${draw.tokens.length} formations · ${Engine.pageEvents(draw.tokens).length} points per page</div>`);
   const box=$('drawChips');
   box.innerHTML = draw.errors.length ? '' : draw.tokens.map(t=> t.type==='R'
-    ? `<span class="fchip rnd" title="${esc(RANDOMS[t.id])}">${t.id} · ${esc(RANDOMS[t.id])}</span>`
-    : `<span class="fchip blk" title="${esc(BLOCKS[t.id][0])} → ${esc(BLOCKS[t.id][1])}">${t.id} · ${esc(BLOCKS[t.id][0])}${BLOCKS[t.id][0]!==BLOCKS[t.id][1]?' → '+esc(BLOCKS[t.id][1]):''}</span>`).join('');
+    ? `<span class="fchip rnd">${t.id}</span>`
+    : `<span class="fchip blk">${t.id}</span>`).join('');
 }
 drawInput.addEventListener('input',()=>{
   const r=cur(); if(!r||running()) return;
@@ -1115,7 +1131,7 @@ function renderHud(r,sh){
   const state = t<t0 ? `exit in ${fmt(t0-t)} s` : (wt>=WORKING_TIME-0.005 ? 'TIME · 35.00 s' : `${fmt(wt)} s`);
   hud.innerHTML = `<div class="sc">${pts-bz}<small>SCORE</small></div>
     <div class="pb">${pts} pt${pts===1?'':'s'} · <span class="${bz?'bz':''}">${bz} bust${bz===1?'':'s'}</span></div>
-    ${last?`<div class="lp${last.bust?' bust':''}">#${k} ${esc(last.label)} · ${esc(last.formation)}</div>`:''}
+    ${last?`<div class="lp${last.bust?' bust':''}">#${k} ${esc(last.label)}</div>`:''}
     <div class="tm">${state}${live&&run.paused?' · paused':''}</div>`;
   highlightLog(k);
 }
@@ -1237,7 +1253,7 @@ function renderLive(){
     const k=Engine.pointAt(r.presses,video.currentTime);
     $('tNextH').textContent='Enter marks bust on';
     $('tNext').textContent = k? `#${k} ${Engine.pointEvent(drawOf(r).tokens,k)?.short||''}` : '—';
-    $('tNextS').textContent = k? `${sh.rows[k].label} · ${sh.rows[k].formation}` : 'no point yet';
+    $('tNextS').textContent = k? sh.rows[k].label : 'no point yet';
     highlightLog(k);
   }
 }
@@ -1280,7 +1296,7 @@ function renderAll(){
     $('tNextH').textContent='Next Enter';
     let nt='—', ns=' ';
     if(run&&run.phase==='armed'){ nt='Exit'; ns='Start of round'; }
-    else if(run&&run.mode==='score'&&drawOk){ const e=Engine.pointEvent(drawOf(r).tokens,sh.points+1); nt=e.short; ns=`${e.label} · ${e.formation}`; }
+    else if(run&&run.mode==='score'&&drawOk){ const e=Engine.pointEvent(drawOf(r).tokens,sh.points+1); nt=e.short; ns=e.label; }
     else if(r&&isScored(r)){ nt='Done'; ns=r.checked?'bust check done':'run Check busts next'; }
     $('tNext').textContent=nt; $('tNextS').textContent=ns;
   }
@@ -1327,9 +1343,9 @@ function renderSheet(r,sh){
   const rows=sh.rows.map(x=>{
     const sep = x.page && x.idxInPage===0 && x.page>1 ? ' page-sep':'';
     const bcell = x.n===0 ? '' : `<button class="bt${x.bust?' on':''}" data-bust="${x.n}" ${lock?'disabled':''} title="Toggle bust">${x.bust?'Bust':'OK'}</button>`;
-    return `<tr class="${x.kind==='st'?'start':''}${sep}${x.bust?' busted':''}"><td>${x.n}</td><td class="l"><span class="pill ${KIND_PILL[x.kind][0]}">${KIND_PILL[x.kind][1]}</span></td><td class="l txt ev">${esc(x.label)}</td><td class="l txt">${esc(x.formation)}</td><td>${x.page==null?'—':x.page}</td><td>${fmtVT(x.vt)}</td><td>${fmt(x.wt)}</td><td>${x.split==null?'—':fmt(x.split)}</td><td class="l">${bcell}</td><td>${x.n===0?'—':x.pts}</td></tr>`;
+    return `<tr class="${x.kind==='st'?'start':''}${sep}${x.bust?' busted':''}"><td>${x.n}</td><td class="l"><span class="pill ${KIND_PILL[x.kind][0]}">${KIND_PILL[x.kind][1]}</span></td><td class="l txt ev">${esc(x.label)}</td><td>${x.page==null?'—':x.page}</td><td>${fmtVT(x.vt)}</td><td>${fmt(x.wt)}</td><td>${x.split==null?'—':fmt(x.split)}</td><td class="l">${bcell}</td><td>${x.n===0?'—':x.pts}</td></tr>`;
   }).join('');
-  $('sheetTable').innerHTML=`<table><thead><tr><th>#</th><th class="l">Type</th><th class="l">Event</th><th class="l">Formation</th><th>Page</th><th>Video time</th><th>Working time (s)</th><th>Split (s)</th><th class="l">Bust</th><th>Score</th></tr></thead><tbody>${rows}</tbody><tfoot><tr><td></td><td class="l txt" colspan="8"><b>Total</b> — ${r.presses.length} Enter presses − 1 exit = ${sh.points} points, − ${sh.busts} bust${sh.busts===1?'':'s'}</td><td><b>${sh.score}</b></td></tr></tfoot></table>`;
+  $('sheetTable').innerHTML=`<table><thead><tr><th>#</th><th class="l">Type</th><th class="l">Event</th><th>Page</th><th>Video time</th><th>Working time (s)</th><th>Split (s)</th><th class="l">Bust</th><th>Score</th></tr></thead><tbody>${rows}</tbody><tfoot><tr><td></td><td class="l txt" colspan="7"><b>Total</b> — ${r.presses.length} Enter presses − 1 exit = ${sh.points} points, − ${sh.busts} bust${sh.busts===1?'':'s'}</td><td><b>${sh.score}</b></td></tr></tfoot></table>`;
 }
 $('sheetTable').addEventListener('click',e=>{
   const b=e.target.closest('button[data-bust]'); const r=cur(); if(!b||!r||run) return;
@@ -1382,7 +1398,6 @@ function renderBlocks(){
   const unchecked=sd.filter(r=>!r.checked).length;
   if(unchecked) al.innerHTML=`<div class="alert info">${unchecked} scored round${unchecked===1?' is':'s are'} not bust-checked yet, so busted blocks there still count in the averages.</div>`;
   const fastest=clean.length?clean.reduce((a,b)=>b.dt<a.dt?b:a):null, slowest=clean.length?clean.reduce((a,b)=>b.dt>a.dt?b:a):null;
-  const nm=id=>BLOCKS[id][0]===BLOCKS[id][1]?BLOCKS[id][0]:`${BLOCKS[id][0]} → ${BLOCKS[id][1]}`;
   const tag=b=>`R${roundNo(b.r)} · page ${b.page}`;
   $('blkTiles').innerHTML=[
     ['Blocks done',String(done.length),`${clean.length} clean · ${done.length-clean.length} with a bust`],
@@ -1397,14 +1412,63 @@ function renderBlocks(){
     const all=done.filter(b=>b.block===id), ok=all.filter(b=>!b.bust), ts=ok.map(b=>b.dt);
     const av=Engine.average(ts);
     const rs=[...new Set(all.map(b=>'R'+roundNo(b.r)))].join(', ');
-    return `<tr><td class="l"><b>${id}</b></td><td class="l txt">${esc(nm(id))}</td><td>${all.length}</td><td>${all.length-ok.length}</td><td class="barcell">${av==null?'':`<span class="bar" style="width:${Math.round(120*av/maxDt)}px"></span>`}<b>${av==null?'—':fmt(av)}</b></td><td>${ts.length?fmt(Math.min(...ts)):'—'}</td><td>${ts.length?fmt(Math.max(...ts)):'—'}</td><td class="l">${rs}</td></tr>`;
+    return `<tr><td class="l"><b>${id}</b></td><td>${all.length}</td><td>${all.length-ok.length}</td><td class="barcell">${av==null?'':`<span class="bar" style="width:${Math.round(120*av/maxDt)}px"></span>`}<b>${av==null?'—':fmt(av)}</b></td><td>${ts.length?fmt(Math.min(...ts)):'—'}</td><td>${ts.length?fmt(Math.max(...ts)):'—'}</td><td class="l">${rs}</td></tr>`;
   }).join('');
-  $('blkAvgTable').innerHTML=`<table><thead><tr><th class="l">Block</th><th class="l">Formations</th><th>Done</th><th>With bust</th><th class="l">Average (s)</th><th>Fastest (s)</th><th>Slowest (s)</th><th class="l">Rounds</th></tr></thead><tbody>${avgRows}</tbody><tfoot><tr class="avg"><td class="l txt" colspan="4">All blocks</td><td class="l">${clean.length?fmt(Engine.average(clean.map(b=>b.dt))):'—'}</td><td>${fastest?fmt(fastest.dt):'—'}</td><td>${slowest?fmt(slowest.dt):'—'}</td><td></td></tr></tfoot></table>`;
-  // full list
-  const listRows=list.map(b=>`<tr class="clickable${b.bust?' busted':''}" data-open="${b.r.id}"><td class="l">R${roundNo(b.r)}</td><td class="l">${esc((b.r.draw||'').toUpperCase())}</td><td class="l"><b>${b.block}</b></td><td class="l txt ev">${esc(nm(b.block))}</td><td>${b.page}</td><td>${fmt(b.startWt)}</td><td>${b.finished?fmt(b.endWt):'—'}</td><td class="barcell">${b.finished?`<span class="bar${b.bust?' bust':''}" style="width:${Math.round(120*b.dt/maxDt)}px"></span><b>${fmt(b.dt)}</b>`:'<span class="pill warn">not finished</span>'}</td><td class="l">${b.bust?'<span class="pill bust">Bust</span>':''}</td></tr>`).join('');
-  $('blkListTable').innerHTML=`<table><thead><tr><th class="l">Round</th><th class="l">Draw</th><th class="l">Block</th><th class="l">Formations</th><th>Page</th><th>Start at (s)</th><th>End at (s)</th><th class="l">Block time (s)</th><th class="l">Bust</th></tr></thead><tbody>${listRows}</tbody></table>`;
+  $('blkAvgTable').innerHTML=`<table><thead><tr><th class="l">Block</th><th>Done</th><th>With bust</th><th class="l">Average (s)</th><th>Fastest (s)</th><th>Slowest (s)</th><th class="l">Rounds</th></tr></thead><tbody>${avgRows}</tbody><tfoot><tr class="avg"><td class="l txt" colspan="3">All blocks</td><td class="l">${clean.length?fmt(Engine.average(clean.map(b=>b.dt))):'—'}</td><td>${fastest?fmt(fastest.dt):'—'}</td><td>${slowest?fmt(slowest.dt):'—'}</td><td></td></tr></tfoot></table>`;
+  // matrix: fixed rows for blocks 1-22, one column per completed block, in round/page order
+  const byBlock={}; for(let id=1;id<=22;id++) byBlock[id]=done.filter(b=>b.block===id);
+  const nCols=Math.max(1,...Object.values(byBlock).map(a=>a.length));
+  const head=`<tr><th class="l">Block</th><th>Done</th>${Array.from({length:nCols},(_,i)=>`<th>${i+1}.</th>`).join('')}</tr>`;
+  const mrows=[];
+  for(let id=1;id<=22;id++){
+    const arr=byBlock[id], ok=arr.filter(b=>!b.bust).map(b=>+b.dt.toFixed(2));
+    const mn=ok.length>1?Math.min(...ok):null, mx=ok.length>1?Math.max(...ok):null;
+    const cells=Array.from({length:nCols},(_,i)=>{
+      const b=arr[i]; if(!b) return '<td class="bt-cell" data-v=""></td>';
+      const cls=['bt-cell','clickable']; const d2=+b.dt.toFixed(2); if(b.bust) cls.push('bz'); else if(d2===mn && mn!==mx) cls.push('fast'); else if(d2===mx && mn!==mx) cls.push('slow');
+      return `<td class="${cls.join(' ')}" data-open="${b.r.id}" data-v="${fmt(b.dt)}${b.bust?' B':''}" title="R${roundNo(b.r)} · ${esc((b.r.draw||'').toUpperCase())} · page ${b.page} · ${fmt(b.startWt)}–${fmt(b.endWt)} s${b.bust?' · bust':''}">${fmt(b.dt)}<sup>R${roundNo(b.r)}</sup></td>`;
+    }).join('');
+    mrows.push(`<tr class="${arr.length?'':'none'}"><td class="l"><b>${id}</b></td><td>${arr.length||'—'}</td>${cells}</tr>`);
+  }
+  $('blkListTable').innerHTML=`<table class="matrix"><thead>${head}</thead><tbody>${mrows.join('')}</tbody></table>`;
 }
-$('blkListTable').addEventListener('click',e=>{ const tr=e.target.closest('tr[data-open]'); if(!tr||run) return; selectRound(tr.dataset.open); showTab('s-sheet'); });
+$('blkListTable').addEventListener('click',e=>{ const c=e.target.closest('[data-open]'); if(!c||run) return; selectRound(c.dataset.open); showTab('s-sheet'); });
+
+/* ---------- copy tables to the clipboard (tab-separated + HTML, pastes into Excel/Sheets/Word) ---------- */
+function tableData(tbl){
+  const rows=[];
+  tbl.querySelectorAll('tr').forEach(tr=>{
+    const row=[];
+    tr.querySelectorAll('th,td').forEach(c=>{
+      let v = c.dataset.v!=null ? c.dataset.v : c.textContent.replace(/\s+/g,' ').trim();
+      if(v==='—') v='';
+      row.push(v);
+      const span=+c.getAttribute('colspan')||1; for(let i=1;i<span;i++) row.push('');
+    });
+    rows.push(row);
+  });
+  return rows;
+}
+async function copyTable(id,title,btn){
+  const tbl=$(id).querySelector('table');
+  if(!tbl){ setScoreAlert('Nothing to copy yet.','info'); return; }
+  const rows=tableData(tbl);
+  const heading=[eventName,title].filter(Boolean).join(' · ');
+  const tsv=(heading?heading+'\n':'')+rows.map(r=>r.join('\t')).join('\n');
+  const html=`<table>${heading?`<caption>${esc(heading)}</caption>`:''}${rows.map((r,i)=>`<tr>${r.map(v=>i===0?`<th>${esc(v)}</th>`:`<td>${esc(v)}</td>`).join('')}</tr>`).join('')}</table>`;
+  let ok=false;
+  try{
+    if(navigator.clipboard && window.ClipboardItem){
+      await navigator.clipboard.write([new ClipboardItem({'text/plain':new Blob([tsv],{type:'text/plain'}),'text/html':new Blob([html],{type:'text/html'})})]); ok=true;
+    }else if(navigator.clipboard){ await navigator.clipboard.writeText(tsv); ok=true; }
+  }catch(e){}
+  if(!ok){
+    const ta=document.createElement('textarea'); ta.value=tsv; ta.style.position='fixed'; ta.style.opacity='0';
+    document.body.appendChild(ta); ta.select(); try{ ok=document.execCommand('copy'); }catch(e){} ta.remove();
+  }
+  if(btn){ const t=btn.textContent; btn.textContent= ok?'Copied':'Copy failed'; btn.classList.toggle('done',ok); setTimeout(()=>{ btn.textContent=t; btn.classList.remove('done'); },1600); }
+}
+document.querySelectorAll('.copybtn').forEach(b=>b.addEventListener('click',()=>copyTable(b.dataset.copy,b.dataset.title,b)));
 
 /* ---------- draw name (whole set of rounds) ---------- */
 const eventInput=$('eventInput');
