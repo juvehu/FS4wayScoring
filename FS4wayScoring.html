@@ -208,6 +208,8 @@ h3.sub{font-family:var(--f-display);font-weight:600;font-size:.98rem;margin:6px 
 .bar.bust{background:var(--warn)}
 td.barcell{min-width:180px;text-align:left}
 tr.clickable:hover td{background:var(--accent-soft)}
+.rrow .attach{display:inline-block;margin-top:3px;border:1px solid var(--warn);background:var(--warn-soft);color:var(--warn);border-radius:10px;font-family:var(--f-mono);font-size:.62rem;padding:0 6px;cursor:pointer;text-transform:uppercase;letter-spacing:.04em}
+.rrow.droptgt{outline:2px solid var(--accent);outline-offset:-2px}
 .linkbtn{border:0;background:none;padding:0;color:var(--accent);font-size:.8rem;cursor:pointer;text-align:left;text-decoration:underline}
 #pasteBox{display:flex;flex-direction:column;gap:6px}
 #pasteText{width:100%;font-family:var(--f-mono);font-size:.75rem;border:1px solid var(--line);border-radius:5px;background:var(--bg);padding:6px;resize:vertical}
@@ -481,7 +483,7 @@ const running=()=>!!run;
 
 function save(){
   try{ localStorage.setItem(LS, JSON.stringify({
-    rounds:rounds.map(r=>({id:r.id,name:r.name,size:r.size,draw:r.draw,startPos:r.startPos,trimIn:r.trimIn,trimOut:r.trimOut,presses:r.presses,busts:r.busts,endReason:r.endReason,checked:r.checked})),
+    rounds:rounds.map(r=>({id:r.id,name:r.name,size:r.size,fp:r.fp,draw:r.draw,startPos:r.startPos,trimIn:r.trimIn,trimOut:r.trimOut,presses:r.presses,busts:r.busts,endReason:r.endReason,checked:r.checked})),
     curId, speed, tab:currentTab, open:openState })); }catch(e){}
 }
 function load(){ try{ return JSON.parse(localStorage.getItem(LS)||'{}'); }catch(e){ return {}; } }
@@ -523,7 +525,7 @@ function renderRounds(){
     const d=r.draw?esc(r.draw.toUpperCase()):'<span style="color:var(--warn)">no draw</span>';
     return `<div class="rrow${r.id===curId?' sel':''}" data-id="${r.id}" role="button" tabindex="0" title="${esc(r.name)}">
       <span class="rn">R${i+1}</span>
-      <span class="rd">${d}<small>${statusPill(r)} ${r.file?'':'<b style="color:var(--warn)">video missing</b> · '}${(r.trimIn!=null||r.trimOut!=null)?'trimmed · ':''}${esc(r.name)}</small></span>
+      <span class="rd">${d}<small>${statusPill(r)} ${(r.trimIn!=null||r.trimOut!=null)?'trimmed · ':''}${esc(r.name)}</small>${r.file?'':'<button class="attach" data-act="attach" title="Choose this round’s video file again (or drop it on this row)">attach video</button>'}</span>
       <span class="rs">${isScored(r)?sh.score:''}</span>
       <span class="rb"><button data-act="up" title="Move up" ${i===0?'disabled':''}>↑</button><button data-act="down" title="Move down" ${i===rounds.length-1?'disabled':''}>↓</button><button data-act="del" title="Remove round">✕</button></span>
     </div>`;
@@ -536,6 +538,7 @@ $('roundList').addEventListener('click',e=>{
   const i=rounds.indexOf(r);
   if(act==='up'&&i>0){ rounds.splice(i,1); rounds.splice(i-1,0,r); save(); renderAll(); return; }
   if(act==='down'&&i<rounds.length-1){ rounds.splice(i,1); rounds.splice(i+1,0,r); save(); renderAll(); return; }
+  if(act==='attach'){ pickFor(r.id); return; }
   if(act==='del'){
     if(r.presses.length && !confirm(`Remove round R${i+1} (${r.draw||r.name}) and its scoring?`)) return;
     if(r.url && r.url.startsWith('blob:')) URL.revokeObjectURL(r.url);
@@ -567,7 +570,7 @@ function selectRound(id,force){
 /* ---------- adding / reattaching files ---------- */
 function isVideoFile(f){ return f.type.startsWith('video/') || /\.(mp4|mov|m4v|webm|mkv|avi)$/i.test(f.name); }
 /* ---------- export / import of results (no video data) ---------- */
-const ROUND_KEYS=['name','size','draw','startPos','trimIn','trimOut','presses','busts','endReason','checked'];
+const ROUND_KEYS=['name','size','fp','draw','startPos','trimIn','trimOut','presses','busts','endReason','checked'];
 function exportResults(){
   if(!rounds.length){ setScoreAlert('There are no rounds to export yet.','info'); return; }
   const data={app:'FS4wayScoring',format:1,exported:new Date().toISOString(),
@@ -583,7 +586,7 @@ function cleanRound(o){
   const num=v=>typeof v==='number'&&isFinite(v)?v:null;
   const presses=Array.isArray(o.presses)?o.presses.filter(v=>typeof v==='number'&&isFinite(v)):[];
   return {name:o.name, size:num(o.size), draw:typeof o.draw==='string'?o.draw.toUpperCase().slice(0,40):'',
-    startPos:num(o.startPos), trimIn:num(o.trimIn), trimOut:num(o.trimOut), presses,
+    fp:typeof o.fp==='string'?o.fp.slice(0,64):null, startPos:num(o.startPos), trimIn:num(o.trimIn), trimOut:num(o.trimOut), presses,
     busts:Array.isArray(o.busts)?o.busts.filter(k=>Number.isInteger(k)&&k>0&&k<presses.length):[],
     endReason:(o.endReason==='time'||o.endReason==='ended')?o.endReason:null, checked:!!o.checked};
 }
@@ -610,28 +613,77 @@ $('importInput').addEventListener('change',e=>{ if(e.target.files[0]) importFile
 $('pasteToggle').addEventListener('click',()=>{ $('pasteBox').hidden=!$('pasteBox').hidden; if(!$('pasteBox').hidden) $('pasteText').focus(); });
 $('pasteGo').addEventListener('click',()=>{ const t=$('pasteText').value.trim(); if(!t) return; importText(t); $('pasteText').value=''; $('pasteBox').hidden=true; });
 
-function addFiles(list){
+/* Fingerprint = size + FNV-1a hashes of the first and last 256 KB. Identifies the exact same
+   video file even if it was renamed; computed locally, nothing leaves the browser. */
+async function fingerprint(f){
+  const N=262144;
+  const head=new Uint8Array(await f.slice(0,N).arrayBuffer());
+  const tail=new Uint8Array(await f.slice(Math.max(0,f.size-N)).arrayBuffer());
+  const h=(u,seed)=>{ let x=seed>>>0; for(let i=0;i<u.length;i++){ x^=u[i]; x=Math.imul(x,16777619)>>>0; } return x.toString(16).padStart(8,'0'); };
+  return `${f.size.toString(16)}-${h(head,2166136261)}${h(head,0x811c9dc5^0x5bd1e995)}-${h(tail,2166136261)}`;
+}
+const fmtBytes=n=>n==null?'?':(n>=1048576?(n/1048576).toFixed(1)+' MB':(n/1024).toFixed(0)+' kB')+`, ${n.toLocaleString('en-GB')} bytes`;
+/* how well file f (fingerprint fp) matches round r: 'fp' | 'size' | 'name' | null */
+function matchKind(r,f,fp){
+  if(r.fp) return (r.fp===fp)?'fp':null;
+  if(r.size!=null) return r.size===f.size ? (r.name===f.name?'fp':'size') : null;
+  return r.name===f.name ? 'name' : null;
+}
+function attach(r,f,fp){
+  r.file=f; r.url=null; r.dataUrl=null; r.fp=r.fp||fp; if(r.size==null) r.size=f.size;
+}
+function mismatchText(r,f){
+  return `“${esc(f.name)}” (${fmtBytes(f.size)}) is not the same file as R${roundNo(r)}’s video “${esc(r.name)}” (${fmtBytes(r.size)}). Only the exact video that was scored can be reattached.`;
+}
+let pickTarget=null;
+function pickFor(id){ if(running()) return; pickTarget=id; $('fileInput').click(); }
+async function attachToRound(id,f){
+  const r=rounds.find(x=>x.id===id); if(!r) return;
+  if(running()){ setScoreAlert('Finish the current run (or press Esc) first.'); return; }
+  if(!isVideoFile(f)){ setScoreAlert(`“${esc(f.name)}” does not look like a video file.`); return; }
+  const fp=await fingerprint(f);
+  if(!matchKind(r,f,fp)){ setScoreAlert(mismatchText(r,f)); return; }
+  const other=rounds.find(x=>x!==r && x.file && x.fp===fp);
+  if(other){ setScoreAlert(`That video is already attached to R${roundNo(other)}.`); return; }
+  attach(r,f,fp); save(); selectRound(r.id,true);
+  setScoreAlert(`Video reattached to R${roundNo(r)}${f.name!==r.name?` (file now named “${esc(f.name)}”)`:''}. Its scoring and trim are unchanged.`,'ok');
+}
+async function addFiles(list){
   const jsons=[...list].filter(f=>/\.json$/i.test(f.name)||f.type==='application/json');
   if(jsons.length){ jsons.forEach(importFile); list=[...list].filter(f=>!jsons.includes(f)); if(!list.length) return; }
   if(running()){ setScoreAlert('Finish the current run (or press Esc) before adding videos.'); return; }
   const files=[...list].filter(isVideoFile);
   const notes=[];
   if(list.length && !files.length){ setScoreAlert('Those files do not look like videos.'); return; }
-  let firstNew=null;
+  let firstNew=null, reattached=0;
   files.sort((a,b)=>a.name.localeCompare(b.name,undefined,{numeric:true}));
   for(const f of files){
-    const det=rounds.find(r=>!r.file && r.name===f.name && r.size===f.size);
-    if(det){ det.file=f; det.url=null; firstNew=firstNew||det; continue; }
-    const dup=rounds.find(r=>r.file && r.name===f.name && r.size===f.size);
-    if(dup){ notes.push(`“${esc(f.name)}” is already loaded as R${roundNo(dup)}.`); continue; }
+    const fp=await fingerprint(f);
+    // already loaded?
+    const dup=rounds.find(r=>r.file && (r.fp?r.fp===fp:(r.name===f.name&&r.size===f.size)));
+    if(dup){ if(!dup.fp) dup.fp=fp; notes.push(`“${esc(f.name)}” is already loaded as R${roundNo(dup)}.`); continue; }
+    // reattach to a round that is missing its video: exact > same size > same name; selected round first
+    const rank={fp:3,size:2,name:1};
+    const cands=rounds.filter(r=>!r.file).map(r=>({r,k:matchKind(r,f,fp)})).filter(c=>c.k)
+      .sort((a,b)=>(rank[b.k]-rank[a.k])||((b.r.id===curId)-(a.r.id===curId)));
+    if(cands.length){
+      const best=cands[0];
+      const ambiguous = best.k!=='fp' && cands.filter(c=>c.k===best.k).length>1 && best.r.id!==curId;
+      if(ambiguous){ notes.push(`“${esc(f.name)}” could belong to several rounds; use “attach video” on the right round.`); continue; }
+      attach(best.r,f,fp); reattached++; firstNew=firstNew||best.r; continue;
+    }
+    // same name as a round, but a different file: refuse rather than create a duplicate round
+    const clash=rounds.find(r=>r.name===f.name);
+    if(clash){ notes.push(mismatchText(clash,f)); continue; }
     if(rounds.length>=MAX_ROUNDS){ notes.push(`Only ${MAX_ROUNDS} rounds are allowed; “${esc(f.name)}” was not added.`); continue; }
-    const r={id:uid(),name:f.name,size:f.size,draw:Engine.drawFromFilename(f.name),startPos:null,trimIn:null,trimOut:null,presses:[],busts:[],endReason:null,checked:false,file:f,url:null};
+    const r={id:uid(),name:f.name,size:f.size,fp,draw:Engine.drawFromFilename(f.name),startPos:null,trimIn:null,trimOut:null,presses:[],busts:[],endReason:null,checked:false,file:f,url:null};
     rounds.push(r); firstNew=firstNew||r;
   }
   save();
   const c=cur();
   if(firstNew && (!c || !c.file || firstNew===c)) selectRound(firstNew.id,true); else renderAll();
-  if(notes.length) setScoreAlert(notes.join(' '));
+  if(reattached && !notes.length) setScoreAlert(`${reattached} video${reattached===1?'':'s'} reattached; scoring and trims are unchanged.`,'ok');
+  if(notes.length) setScoreAlert((reattached?`${reattached} video${reattached===1?'':'s'} reattached. `:'')+notes.join(' '));
 }
 
 /* ---------- video loading: blob: URL, data: URL fallback, diagnosis ---------- */
@@ -643,8 +695,8 @@ function showRoundVideo(r){
   if(!r || !r.file){
     curUrl=''; video.pause(); video.removeAttribute('src'); video.load();
     video.hidden=true; drop.hidden=false;
-    $('dropTitle').textContent = r ? `Drop “${r.name}” to reattach it` : 'Drop round videos here';
-    $('dropSub').textContent = r ? 'The scoring of this round was kept, but the browser needs the video file again after a reload.' : 'or click to choose · MP4, MOV, WebM (whatever your browser can play) · up to 10 rounds';
+    $('dropTitle').textContent = r ? `Drop “${r.name}” here to reattach it` : 'Drop round videos here';
+    $('dropSub').textContent = r ? `or click to choose it · ${r.size!=null?fmtBytes(r.size)+' · ':''}the scoring and trim of this round are kept; only the exact same video file is accepted (a renamed copy is fine)` : 'or click to choose · MP4, MOV, WebM (whatever your browser can play) · up to 10 rounds';
     return;
   }
   loadAttempt = r.dataUrl ? 1 : 0;
@@ -698,16 +750,33 @@ video.addEventListener('ratechange',()=>{ if(Math.abs(video.playbackRate-speed)>
 const railDrop=$('browseBtn');
 railDrop.addEventListener('click',()=>{ if(!running()) $('fileInput').click(); });
 railDrop.addEventListener('keydown',e=>{ if(!running() && (e.key===' '||e.key==='Enter')){ e.preventDefault(); $('fileInput').click(); } });
-drop.addEventListener('click',()=>{ if(!running()) $('fileInput').click(); });
-$('fileInput').addEventListener('change',e=>{ addFiles(e.target.files); e.target.value=''; });
+drop.addEventListener('click',()=>{ if(running()) return; const r=cur(); if(r&&!r.file) pickFor(r.id); else $('fileInput').click(); });
+railDrop.addEventListener('click',()=>{ pickTarget=null; },true);
+$('fileInput').addEventListener('change',e=>{
+  const fs=[...e.target.files]; e.target.value='';
+  const t=pickTarget; pickTarget=null;
+  if(t && fs.length) attachToRound(t,fs[0]); else addFiles(fs);
+});
 let dragDepth=0;
 const isFileDrag=e=>e.dataTransfer && [...(e.dataTransfer.types||[])].includes('Files');
-function dragOff(){ dragDepth=0; stage.classList.remove('dragover'); document.body.classList.remove('dragging'); railDrop.classList.remove('hot'); }
+function dragOff(){ document.querySelectorAll('.rrow.droptgt').forEach(x=>x.classList.remove('droptgt')); dragDepth=0; stage.classList.remove('dragover'); document.body.classList.remove('dragging'); railDrop.classList.remove('hot'); }
 window.addEventListener('dragenter',e=>{ if(!isFileDrag(e)) return; e.preventDefault(); dragDepth++; stage.classList.add('dragover'); document.body.classList.add('dragging'); });
 window.addEventListener('dragleave',e=>{ if(!isFileDrag(e)) return; dragDepth=Math.max(0,dragDepth-1); if(!dragDepth) dragOff(); });
 window.addEventListener('dragover',e=>{ if(!isFileDrag(e)) return; e.preventDefault(); e.dataTransfer.dropEffect='copy'; railDrop.classList.toggle('hot', railDrop.contains(e.target)); });
 window.addEventListener('dragend',dragOff);
-window.addEventListener('drop',e=>{ e.preventDefault(); dragOff(); if(e.dataTransfer&&e.dataTransfer.files&&e.dataTransfer.files.length) addFiles(e.dataTransfer.files); });
+window.addEventListener('drop',e=>{
+  e.preventDefault(); dragOff();
+  document.querySelectorAll('.rrow.droptgt').forEach(x=>x.classList.remove('droptgt'));
+  const fs=e.dataTransfer&&e.dataTransfer.files?[...e.dataTransfer.files]:[]; if(!fs.length) return;
+  // dropped on a round row that is missing its video, or on the stage of such a round -> attach to that round
+  const row=e.target.closest&&e.target.closest('.rrow');
+  const rr=row?rounds.find(x=>x.id===row.dataset.id):null;
+  const onStage=stage.contains(e.target), c=cur();
+  const target = (rr&&!rr.file) ? rr : (onStage&&c&&!c.file ? c : null);
+  const vids=fs.filter(isVideoFile);
+  if(target && vids.length===1 && fs.length===1) attachToRound(target.id,vids[0]); else addFiles(fs);
+});
+window.addEventListener('dragover',e=>{ if(!isFileDrag(e)) return; const row=e.target.closest&&e.target.closest('.rrow'); document.querySelectorAll('.rrow.droptgt').forEach(x=>{ if(x!==row) x.classList.remove('droptgt'); }); if(row){ const r=rounds.find(x=>x.id===row.dataset.id); if(r&&!r.file) row.classList.add('droptgt'); } });
 
 /* ---------- draw ---------- */
 let draw=Engine.parseDraw('');

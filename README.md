@@ -20,6 +20,6 @@ A single-file HTML tool for scoring 4-way formation skydiving rounds from video,
 
 Times use the video's own clock, so scoring in slow motion (0.75×, 0.5×, 0.25×) gives the same times as real time.
 
-Scoring results are kept in the browser (localStorage). After a page reload, drop the same video files again to reattach them.
+Scoring results are kept in the browser (localStorage). After a page reload or an import, reattach each round's video: drop the files anywhere, drop one on its round in the list, or use the round's **attach video** button. Only the exact same file is accepted (checked by size and a fingerprint of its content); a renamed copy is fine, a different file with the same name is refused.
 
 **Export results** saves the draws, trims, scores and busts of all rounds to a small .json file (no video). **Import results** (or dropping the .json onto the page, or pasting its text) loads them into any copy of the tool. Rounds with the same video file name are updated. Use it to move results between computers or browsers, or to share them with the team.
