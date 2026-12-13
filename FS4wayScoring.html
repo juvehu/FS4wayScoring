@@ -466,7 +466,7 @@ input.txt.name{text-transform:none;font-family:var(--f-body);font-size:.98rem;le
         <ul>
           <li><b>Round sheet</b>: every Enter press of the selected round. Video time is the position in the file; working time counts from the exit press; split is the time since the previous press.</li>
           <li><b>Summary</b>: points, busts and score of every round, time from exit to the first point, average time per point, and the average over all rounds scored through to 35 s (or to the end of a short video). Click a row to open that round.</li>
-          <li><b>Block times</b>: every block done, timed from its Block Start press to its Block End press. <i>Average per block</i> gives the average, fastest and slowest per block. <i>All blocks done</i> has a fixed row for each block 1–22 and one column per completed block, in round order; the small R-number shows the round, hovering shows the page and times, and clicking a time opens that round. Busted blocks are struck through and left out of the averages; the fastest and slowest clean time of a block are underlined green and orange. A block started but not finished before 35 s is not listed.</li>
+          <li><b>Block times</b>: every block done, timed from its Block Start press to its Block End press. <i>Average per block</i> gives the average, fastest and slowest per block. <i>All blocks done</i> has a fixed row for each block 1–22 and one column per completed block, in round order; clicking a time opens that round. Busted blocks are struck through and left out of the averages; the fastest and slowest clean time of a block are underlined green and orange. A block started but not finished before 35 s is not listed.</li>
           <li><b>Copy table</b> on the Summary and Block times tables copies the table to the clipboard, ready to paste into Excel, Google Sheets or Word. In the copied block times a busted time is marked with "B".</li>
         </ul>
 
@@ -1426,7 +1426,7 @@ function renderBlocks(){
     const cells=Array.from({length:nCols},(_,i)=>{
       const b=arr[i]; if(!b) return '<td class="bt-cell" data-v=""></td>';
       const cls=['bt-cell','clickable']; const d2=+b.dt.toFixed(2); if(b.bust) cls.push('bz'); else if(d2===mn && mn!==mx) cls.push('fast'); else if(d2===mx && mn!==mx) cls.push('slow');
-      return `<td class="${cls.join(' ')}" data-open="${b.r.id}" data-v="${fmt(b.dt)}${b.bust?' B':''}" title="R${roundNo(b.r)} · ${esc((b.r.draw||'').toUpperCase())} · page ${b.page} · ${fmt(b.startWt)}–${fmt(b.endWt)} s${b.bust?' · bust':''}">${fmt(b.dt)}<sup>R${roundNo(b.r)}</sup></td>`;
+      return `<td class="${cls.join(' ')}" data-open="${b.r.id}" data-v="${fmt(b.dt)}${b.bust?' B':''}">${fmt(b.dt)}</td>`;
     }).join('');
     mrows.push(`<tr class="${arr.length?'':'none'}"><td class="l"><b>${id}</b></td><td>${arr.length||'—'}</td>${cells}</tr>`);
   }
