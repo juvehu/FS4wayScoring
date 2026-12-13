@@ -380,8 +380,9 @@ function loadFile(f){
   if(!f) return;
   if(!(f.type.startsWith('video/') || /\.(mp4|mov|m4v|webm|mkv|avi)$/i.test(f.name))){ setScoreAlert(`“${esc(f.name)}” does not look like a video file.`); return; }
   stopLoop();
-  if(video.src) URL.revokeObjectURL(video.src);
-  video.src=URL.createObjectURL(f);
+  if(curUrl && curUrl.startsWith('blob:')) URL.revokeObjectURL(curUrl);
+  curFile=f; loadAttempt=0;
+  setVideoSrc(URL.createObjectURL(f));
   fileLabel=f.name;
   $('fileName').textContent=f.name;
   S={phase:'idle',startPos:null,presses:[],endReason:null};
@@ -391,10 +392,53 @@ function loadFile(f){
 }
 video.addEventListener('loadedmetadata',()=>{
   videoLoaded=true; video.hidden=false; drop.hidden=true; video.controls=true; video.playbackRate=speed;
+  if(loadAttempt>0) setScoreAlert('');
   $('fileName').textContent=`${fileLabel} · ${fmtVT(video.duration)} · ${video.videoWidth}×${video.videoHeight}`;
   renderAll();
 });
-video.addEventListener('error',()=>{ setScoreAlert(`The browser can't play “${esc(fileLabel)}”. Try converting it to MP4 (H.264).`); videoLoaded=false; video.hidden=true; drop.hidden=false; renderAll(); });
+/* Loading strategy: 1) blob: URL (fast, any size)  2) data: URL fallback, for hosts
+   whose security policy blocks blob: media (some embedded previews)  3) explain why. */
+let curFile=null, curUrl='', loadAttempt=0;
+const DATAURL_MAX=400*1024*1024;
+function setVideoSrc(u){ curUrl=u; video.src=u; video.load(); }
+function codecHint(f){
+  const ext=(f&&f.name.split('.').pop()||'').toLowerCase();
+  const probe=document.createElement('video');
+  if(ext==='mp4'||ext==='m4v'||ext==='mov'){
+    const h264=probe.canPlayType('video/mp4; codecs="avc1.640028"');
+    const hevc=probe.canPlayType('video/mp4; codecs="hvc1.1.6.L120.90"');
+    return {h264, hevc};
+  }
+  return null;
+}
+video.addEventListener('error',()=>{
+  if(!curFile) return;
+  const err=video.error, code=err?err.code:0, msg=err&&err.message?err.message:'';
+  // Retry once as a data: URL if the blob: URL was refused
+  if(loadAttempt===0 && curFile.size<=DATAURL_MAX){
+    loadAttempt=1;
+    setScoreAlert(`Loading “${esc(fileLabel)}” another way…`,'info');
+    const r=new FileReader();
+    r.onload=()=>{ if(curFile && loadAttempt===1) setVideoSrc(r.result); };
+    r.onerror=()=>showLoadError(code,msg);
+    r.readAsDataURL(curFile);
+    return;
+  }
+  showLoadError(code,msg);
+});
+function showLoadError(code,msg){
+  videoLoaded=false; video.hidden=true; drop.hidden=false;
+  const names={1:'aborted',2:'network/read error',3:'decode error',4:'source not supported'};
+  const c=codecHint(curFile);
+  const framed=(()=>{ try{ return window.self!==window.top; }catch(e){ return true; } })();
+  let why='';
+  if(framed) why='This page is running inside an embedded preview, which can block local video playback. Download FS4wayScoring.html and open it directly in Chrome or Edge (double-click the file), or use the GitHub Pages link.';
+  else if(c && !c.h264) why='This browser reports no H.264 support. Use Chrome or Edge, or on Windows install the free “HEVC/H.264 video extensions” codec packs.';
+  else if(code===3) why='The file started to play but a frame could not be decoded. The file may be damaged or use an unusual encoding; re-export it as MP4 (H.264).';
+  else why='Try opening the page in Chrome or Edge. If it still fails, re-export the video as MP4 (H.264).';
+  setScoreAlert(`The browser can't play “${esc(fileLabel)}” (${names[code]||'unknown error'}${msg?': '+esc(msg):''}). ${why}`);
+  renderAll();
+}
 video.addEventListener('ratechange',()=>{ if(Math.abs(video.playbackRate-speed)>1e-6) video.playbackRate=speed; });
 
 const railDrop=$('browseBtn');
