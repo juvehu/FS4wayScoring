@@ -213,24 +213,55 @@ tr.clickable:hover td{background:var(--accent-soft)}
 .linkbtn{border:0;background:none;padding:0;color:var(--accent);font-size:.8rem;cursor:pointer;text-align:left;text-decoration:underline}
 #pasteBox{display:flex;flex-direction:column;gap:6px}
 #pasteText{width:100%;font-family:var(--f-mono);font-size:.75rem;border:1px solid var(--line);border-radius:5px;background:var(--bg);padding:6px;resize:vertical}
+.evname{font-weight:500;color:var(--muted);font-size:1.2rem;margin-left:12px}
+.evname::before{content:'· ';}
+input.txt.name{text-transform:none;font-family:var(--f-body);font-size:.98rem;letter-spacing:0}
+.instr{max-width:860px;display:flex;flex-direction:column;gap:4px;font-size:.95rem}
+.instr h3{font-family:var(--f-display);font-weight:600;font-size:1.02rem;margin:16px 0 2px}
+.instr h3:first-child{margin-top:0}
+.instr p{margin:4px 0}
+.instr ul,.instr ol{margin:4px 0;padding-left:22px}
+.instr li{margin:3px 0}
+.instr table{width:auto;margin:6px 0}
+.instr td,.instr th{text-align:left}
+.instr td.txt{white-space:normal}
+.instr a{color:var(--accent)}
 .kbd{font-family:var(--f-mono);font-size:.78rem;border:1px solid var(--line);border-bottom-width:2px;border-radius:3px;padding:0 4px}
 </style>
 </head>
 <body>
 <header class="top">
-  <p class="eyebrow">FS 4-way · up to 10 rounds · manual point and bust scoring</p>
-  <h1>FS4 Round Scorer</h1>
-  <p class="lede">Drop in up to 10 round videos. Each round takes its draw from the file name, or you type it. Score the rounds in any order with the Enter key: the first Enter marks exit and starts the 35 s working time, and each later Enter is one scoring formation. Then run a bust check on the round, where each Enter marks the point being shown as a bust. The Summary tab averages all scored rounds.</p>
+  <h1>FS4 Round Scorer<span class="evname" id="evTitle" hidden></span></h1>
 </header>
 
 <div class="wrap">
   <aside class="rail" aria-label="Rounds and scoring">
+    <details class="rg" open data-sec="rail-score">
+      <summary>Scoring</summary>
+      <div class="rg-body">
+        <div class="btnrow">
+          <button class="btn primary" id="startBtn" type="button" disabled>Start scoring</button>
+          <button class="btn alt" id="bustBtn" type="button" disabled>Check busts</button>
+        </div>
+        <div class="btnrow">
+          <button class="btn" id="replayBtn" type="button" disabled>Replay scored</button>
+          <button class="btn" id="fsBtn" type="button" disabled>Full screen <span class="kbd">F</span></button>
+        </div>
+      </div>
+    </details>
+    <details class="rg" open data-sec="rail-event">
+      <summary>Draw name</summary>
+      <div class="rg-body">
+        <input class="txt name" id="eventInput" type="text" spellcheck="false" autocomplete="off" maxlength="80" placeholder="e.g. Finnish Nationals 2026" aria-label="Name of the whole draw, e.g. the competition">
+      </div>
+    </details>
+
     <details class="rg" open data-sec="rail-rounds">
       <summary>Rounds <span id="roundCount" style="margin-left:auto"></span></summary>
       <div class="rg-body">
         <div class="raildrop" id="browseBtn" role="button" tabindex="0" aria-label="Drop round videos here or click to choose">
           <strong>Drop round videos here</strong>
-          <span>several at once is fine · or click to choose · max 10 rounds</span>
+          <span>or click to choose</span>
         </div>
         <input type="file" id="fileInput" accept="video/*" multiple hidden>
         <div class="rlist" id="roundList"></div>
@@ -267,24 +298,9 @@ tr.clickable:hover td{background:var(--accent-soft)}
           <input type="radio" name="speed" id="sp050" value="0.5"><label for="sp050">0.5×</label>
           <input type="radio" name="speed" id="sp025" value="0.25"><label for="sp025">0.25×</label>
         </div>
-        <p class="hint">Times use the video's own clock, so 35 s of working time and every timestamp are the same at any speed. The speed can be changed during a run.</p>
       </div>
     </details>
 
-    <details class="rg" open data-sec="rail-score">
-      <summary>Scoring</summary>
-      <div class="rg-body">
-        <div class="btnrow">
-          <button class="btn primary" id="startBtn" type="button" disabled>Start scoring</button>
-          <button class="btn alt" id="bustBtn" type="button" disabled>Check busts</button>
-        </div>
-        <div class="btnrow">
-          <button class="btn" id="replayBtn" type="button" disabled>Replay scored</button>
-          <button class="btn" id="fsBtn" type="button" disabled>Full screen <span class="kbd">F</span></button>
-        </div>
-        <p class="hint" id="startHint"></p>
-      </div>
-    </details>
   </aside>
 
   <main>
@@ -293,6 +309,7 @@ tr.clickable:hover td{background:var(--accent-soft)}
       <button class="tab" role="tab" id="t-sheet" aria-controls="s-sheet" aria-selected="false" tabindex="-1">Round sheet<span class="badge" id="sheetBadge"></span></button>
       <button class="tab" role="tab" id="t-summary" aria-controls="s-summary" aria-selected="false" tabindex="-1">Summary<span class="badge" id="sumBadge"></span></button>
       <button class="tab" role="tab" id="t-blocks" aria-controls="s-blocks" aria-selected="false" tabindex="-1">Block times<span class="badge" id="blkBadge"></span></button>
+      <button class="tab" role="tab" id="t-help" aria-controls="s-help" aria-selected="false" tabindex="-1">Instructions</button>
     </div>
 
     <section class="card" id="s-score" role="tabpanel" aria-labelledby="t-score">
@@ -300,7 +317,7 @@ tr.clickable:hover td{background:var(--accent-soft)}
       <div class="alerts" id="scoreAlerts"></div>
       <div class="stage" id="stage">
         <video id="video" playsinline preload="auto" hidden></video>
-        <div class="drop" id="drop"><strong id="dropTitle">Drop round videos here</strong><span id="dropSub">or click to choose · MP4, MOV, WebM (whatever your browser can play) · up to 10 rounds</span></div>
+        <div class="drop" id="drop"><strong id="dropTitle">Drop round videos here</strong><span id="dropSub">or click to choose</span></div>
         <div class="overlay" id="overlay" hidden>0.00 s</div>
         <div class="flash" id="flash"></div>
         <div class="hud" id="hud" hidden></div>
@@ -346,15 +363,13 @@ tr.clickable:hover td{background:var(--accent-soft)}
       <div class="alerts" id="sheetAlerts"></div>
       <div class="tiles" id="sheetTiles"></div>
       <div class="tbl-wrap" id="sheetTable"><div class="empty">Score a round to see its sheet.</div></div>
-      <p class="foot">Video time is the position in the file. Working time counts from the exit press. Split is the time since the previous press. A page is one pass through the draw. The Bust buttons can be clicked to correct a bust mark by hand.</p>
     </section>
 
     <section class="card" id="s-summary" role="tabpanel" aria-labelledby="t-summary" hidden>
-      <div class="card-head"><h2>Summary of all rounds</h2><span class="eyebrow" id="sumEyebrow">—</span></div>
+      <div class="card-head"><h2 id="sumHead">Summary of all rounds</h2><span class="eyebrow" id="sumEyebrow">—</span></div>
       <div class="alerts" id="sumAlerts"></div>
       <div class="tiles" id="sumTiles"></div>
       <div class="tbl-wrap" id="sumTable"><div class="empty">No rounds yet.</div></div>
-      <p class="foot">The average covers rounds that have been scored through to 35 s (or to the end of a short video). Score = points − busts. Click a row to open that round.</p>
     </section>
 
     <section class="card" id="s-blocks" role="tabpanel" aria-labelledby="t-blocks" hidden>
@@ -365,7 +380,99 @@ tr.clickable:hover td{background:var(--accent-soft)}
       <div class="tbl-wrap" id="blkAvgTable"><div class="empty">No blocks completed yet.</div></div>
       <h3 class="sub">All blocks done</h3>
       <div class="tbl-wrap" id="blkListTable"><div class="empty">No blocks completed yet.</div></div>
-      <p class="foot">Block time = video time of the Block End press − video time of the Block Start press. Averages, fastest and slowest use clean blocks only; a block whose start or end was marked as a bust is listed but left out of them. A block started but not finished before 35 s is listed as not finished. Click a row in the list to open that round.</p>
+    </section>
+
+    <section class="card" id="s-help" role="tabpanel" aria-labelledby="t-help" hidden>
+      <div class="card-head"><h2>Instructions</h2><span class="eyebrow">How the scorer works</span></div>
+      <div class="instr">
+        <h3>Quick start</h3>
+        <ol>
+          <li>Give the whole set of rounds a <b>Draw name</b> if you like, for example the competition or training camp.</li>
+          <li>Drop up to 10 round videos onto the drop box (several at once is fine), or click it to choose files.</li>
+          <li>Check each round's <b>draw</b>. A file named like <code>1-Q-18 A.mp4</code> gets the draw <code>1-Q-18</code> automatically; otherwise type it.</li>
+          <li>Pick a round in the list, <b>trim</b> it if you like, and press <b>Start scoring</b>. Press <span class="kbd">Enter</span> at exit, then at each scoring formation.</li>
+          <li>Press <b>Check busts</b> and press <span class="kbd">Enter</span> on every busted point.</li>
+          <li>Read the results on <b>Round sheet</b>, <b>Summary</b> and <b>Block times</b>. Use <b>Replay scored</b> to watch the round with the score counter.</li>
+        </ol>
+        <p>Rounds can be graded in any order. The scoring of each round is kept separately.</p>
+
+        <h3>Rounds and videos</h3>
+        <ul>
+          <li>Up to 10 rounds. Reorder them with <b>↑ ↓</b> and remove one with <b>✕</b>. The R-number follows the list order.</li>
+          <li>Videos play only in your browser; nothing is uploaded. MP4 (H.264) works in every browser; Chrome or Edge is recommended.</li>
+          <li>After a page reload or an import, each round shows <b>attach video</b>. Reattach by dropping the files anywhere, dropping one on its round in the list, clicking <b>attach video</b>, or clicking the video area of the selected round.</li>
+          <li>Only the exact same video file is accepted when reattaching (checked by size and a fingerprint of its content). A renamed copy is fine; a different file with the same name is refused.</li>
+          <li>If a page shows "embedded preview" errors, open the HTML file directly in Chrome or Edge, or use the GitHub Pages link.</li>
+        </ul>
+
+        <h3>Draw</h3>
+        <ul>
+          <li>Type the sequence with dashes, e.g. <code>11-A-B-2</code>. Randoms are A–Q (no I), blocks 1–22, from the FAI 2025 4-way dive pool. Each formation can appear only once.</li>
+          <li>A random gives one point. A block gives two: block start and block end.</li>
+          <li>One pass through the draw is a <b>page</b>. The draw repeats from the top when it runs out.</li>
+        </ul>
+
+        <h3>Trim</h3>
+        <ul>
+          <li>The trim bar under the video sets where each round's video starts and ends. The file itself is not changed.</li>
+          <li>Drag the two handles, or move the playhead and press <span class="kbd">I</span> (start) or <span class="kbd">O</span> (end). Click the bar to move the playhead.</li>
+          <li><b>Preview trimmed</b> plays only the trimmed part; <b>Reset trim</b> uses the whole video again.</li>
+          <li>With a trim set, scoring and replay play from the trim start and stop at the trim end. Put the trim start a few seconds before exit.</li>
+          <li>The yellow band on the trim bar shows the 35 s working time of a scored round.</li>
+        </ul>
+
+        <h3>Scoring</h3>
+        <ul>
+          <li><b>Start scoring</b> plays from the trim start (or from where you have put the video if there is no trim).</li>
+          <li>First <span class="kbd">Enter</span> = exit (start of round) and starts the 35 s working time. Each later <span class="kbd">Enter</span> = one scoring formation, labelled from the draw.</li>
+          <li>At 35.00 s of working time the video freezes and scoring ends. Points = Enter presses − 1.</li>
+          <li>If the video (or its trim end) ends before 35 s, the round is scored up to that point and marked as such.</li>
+          <li>Playback speed (1×, 0.75×, 0.5×, 0.25×) can be changed at any time. All times use the video's own clock, so slow-motion scoring gives the same times as real time.</li>
+          <li><span class="kbd">Esc</span> cancels a run and puts the round back as it was. <b>Re-score</b> clears the round's points and busts and starts again.</li>
+        </ul>
+
+        <h3>Bust check</h3>
+        <ul>
+          <li><b>Check busts</b> replays the round from just before exit.</li>
+          <li>Each <span class="kbd">Enter</span> marks the point currently shown (the last scored one) as a bust. The overlay always shows which point Enter will mark. Press again on the same point to clear it.</li>
+          <li>Score = points − busts. A bust removes only that point.</li>
+          <li>Bust marks can also be toggled by hand with the OK / Bust buttons on the Round sheet.</li>
+        </ul>
+
+        <h3>Replay and full screen</h3>
+        <ul>
+          <li><b>Replay scored</b> plays the trimmed section of a scored round with a live counter in the top-right corner: score, points, busts, the last formation passed and the working time. It flashes green on each point and orange on each bust.</li>
+          <li><span class="kbd">Space</span> pauses, <span class="kbd">Esc</span> stops.</li>
+          <li><b>Full screen</b> or <span class="kbd">F</span> fills the screen with the video and keeps the counters visible. (The video player's own full-screen button hides them.)</li>
+        </ul>
+
+        <h3>Result tabs</h3>
+        <ul>
+          <li><b>Round sheet</b>: every Enter press of the selected round. Video time is the position in the file; working time counts from the exit press; split is the time since the previous press.</li>
+          <li><b>Summary</b>: points, busts and score of every round, time from exit to the first point, average time per point, and the average over all rounds scored through to 35 s (or to the end of a short video). Click a row to open that round.</li>
+          <li><b>Block times</b>: every block done, timed from its Block Start press to its Block End press, plus the average, fastest and slowest per block. Busted blocks are listed but left out of the averages; a block started but not finished before 35 s is listed as not finished.</li>
+        </ul>
+
+        <h3>Keyboard</h3>
+        <table>
+          <tbody>
+            <tr><td><span class="kbd">Enter</span></td><td class="txt">Scoring: exit, then each point. Bust check: mark or clear the point shown.</td></tr>
+            <tr><td><span class="kbd">Esc</span></td><td class="txt">Cancel scoring or bust check (restores the round); stop replay; leave full screen.</td></tr>
+            <tr><td><span class="kbd">Space</span></td><td class="txt">Play / pause (outside scoring and in replay).</td></tr>
+            <tr><td><span class="kbd">I</span> <span class="kbd">O</span></td><td class="txt">Set trim start / end at the playhead.</td></tr>
+            <tr><td><span class="kbd">,</span> <span class="kbd">.</span></td><td class="txt">Step back / forward 0.1 s.</td></tr>
+            <tr><td><span class="kbd">F</span></td><td class="txt">Full screen on / off.</td></tr>
+          </tbody>
+        </table>
+
+        <h3>Saving and sharing</h3>
+        <ul>
+          <li>The draw name, draws, trims, scores and busts are saved in this browser automatically. Videos are not saved and must be reattached after a reload.</li>
+          <li><b>Export results</b> saves everything except the videos to a small .json file.</li>
+          <li><b>Import results</b> (or dropping the .json onto the page, or pasting its text) loads results into any copy of the tool. Rounds with the same video file name are updated; others are added.</li>
+          <li>To share with the team: export, send the .json file, and they import it at <a href="https://juvehu.github.io/FS4wayScoring/" target="_blank" rel="noopener">juvehu.github.io/FS4wayScoring</a>. They need the same video files only to replay or re-check.</li>
+        </ul>
+      </div>
     </section>
   </main>
 </div>
@@ -472,7 +579,7 @@ const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;',
 const uid=()=>Math.random().toString(36).slice(2,10);
 
 /* Round: {id,name,size,draw,startPos,presses[],busts[],endReason,checked, file*,url*} (* not persisted) */
-let rounds=[], curId=null, speed=1, openState={}, currentTab='s-score';
+let eventName='', rounds=[], curId=null, speed=1, openState={}, currentTab='s-score';
 let run=null;      // {mode:'score'|'bust', phase:'armed'|'running', snapshot}
 let videoLoaded=false, raf=0, lastAutoPos=null;
 const cur=()=>rounds.find(r=>r.id===curId)||null;
@@ -484,12 +591,12 @@ const running=()=>!!run;
 function save(){
   try{ localStorage.setItem(LS, JSON.stringify({
     rounds:rounds.map(r=>({id:r.id,name:r.name,size:r.size,fp:r.fp,draw:r.draw,startPos:r.startPos,trimIn:r.trimIn,trimOut:r.trimOut,presses:r.presses,busts:r.busts,endReason:r.endReason,checked:r.checked})),
-    curId, speed, tab:currentTab, open:openState })); }catch(e){}
+    eventName, curId, speed, tab:currentTab, open:openState })); }catch(e){}
 }
 function load(){ try{ return JSON.parse(localStorage.getItem(LS)||'{}'); }catch(e){ return {}; } }
 
 /* ---------- tabs ---------- */
-const TABS=['s-score','s-sheet','s-summary','s-blocks'];
+const TABS=['s-score','s-sheet','s-summary','s-blocks','s-help'];
 function showTab(id){
   id=String(id||'').replace(/^#/,''); if(!TABS.includes(id)) id='s-score';
   currentTab=id;
@@ -519,7 +626,7 @@ function renderRounds(){
   box.classList.toggle('locked',running());
   $('roundCount').textContent = rounds.length? `${rounds.length}/${MAX_ROUNDS}`:'';
   $('clearBtn').hidden = !rounds.length;
-  if(!rounds.length){ box.innerHTML='<p class="hint">No rounds yet. Drop videos above; a file named like “1-Q-18 A.mp4” gets the draw 1-Q-18 automatically.</p>'; return; }
+  if(!rounds.length){ box.innerHTML='<p class="hint">No rounds yet.</p>'; return; }
   box.innerHTML=rounds.map((r,i)=>{
     const sh=Engine.buildSheet(drawOf(r).tokens,r.presses,r.busts);
     const d=r.draw?esc(r.draw.toUpperCase()):'<span style="color:var(--warn)">no draw</span>';
@@ -573,11 +680,12 @@ function isVideoFile(f){ return f.type.startsWith('video/') || /\.(mp4|mov|m4v|w
 const ROUND_KEYS=['name','size','fp','draw','startPos','trimIn','trimOut','presses','busts','endReason','checked'];
 function exportResults(){
   if(!rounds.length){ setScoreAlert('There are no rounds to export yet.','info'); return; }
-  const data={app:'FS4wayScoring',format:1,exported:new Date().toISOString(),
+  const data={app:'FS4wayScoring',format:1,name:eventName||undefined,exported:new Date().toISOString(),
     rounds:rounds.map(r=>{ const o={}; ROUND_KEYS.forEach(k=>o[k]=r[k]); return o; })};
   const blob=new Blob([JSON.stringify(data,null,1)],{type:'application/json'});
   const a=document.createElement('a'); a.href=URL.createObjectURL(blob);
-  a.download=`FS4wayScoring results ${new Date().toISOString().slice(0,10)}.json`;
+  const safe=eventName.replace(/[^\p{L}\p{N} ._-]+/gu,' ').replace(/\s+/g,' ').trim().slice(0,60);
+  a.download=`${safe?safe+' - ':''}FS4wayScoring results ${new Date().toISOString().slice(0,10)}.json`;
   document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(a.href),2000);
   setScoreAlert(`Exported ${rounds.length} round${rounds.length===1?'':'s'}. Send the .json file to your team; they open the tool, press Import results and drop in the same videos to replay.`,'ok');
 }
@@ -596,6 +704,8 @@ function importText(txt){
   const list=(Array.isArray(data)?data:(data&&data.rounds)||[]).map(cleanRound).filter(Boolean);
   if(!list.length){ setScoreAlert('No rounds were found in that data.'); return; }
   let updated=0, added=0; const skipped=[];
+  const impName=data&&!Array.isArray(data)&&typeof data.name==='string'?data.name.trim().slice(0,80):'';
+  if(impName && !eventName){ setEventName(impName); }
   for(const o of list){
     const m=rounds.find(r=>r.name===o.name && (o.size==null||r.size==null||r.size===o.size));
     if(m){ Object.assign(m,o,{size:m.size??o.size}); updated++; continue; }
@@ -696,7 +806,7 @@ function showRoundVideo(r){
     curUrl=''; video.pause(); video.removeAttribute('src'); video.load();
     video.hidden=true; drop.hidden=false;
     $('dropTitle').textContent = r ? `Drop “${r.name}” here to reattach it` : 'Drop round videos here';
-    $('dropSub').textContent = r ? `or click to choose it · ${r.size!=null?fmtBytes(r.size)+' · ':''}the scoring and trim of this round are kept; only the exact same video file is accepted (a renamed copy is fine)` : 'or click to choose · MP4, MOV, WebM (whatever your browser can play) · up to 10 rounds';
+    $('dropSub').textContent = r ? `or click to choose it${r.size!=null?' · '+fmtBytes(r.size):''}` : 'or click to choose';
     return;
   }
   loadAttempt = r.dataUrl ? 1 : 0;
@@ -1147,7 +1257,7 @@ function renderAll(){
   else if(run&&run.mode==='bust') hint='Each <span class="kbd">Enter</span> marks the point currently shown (the last scored one) as a bust; press again on the same point to clear it. <span class="kbd">Esc</span> cancels.';
   else if(!r.presses.length) hint='Trim first if you like: set the trim start a few seconds before exit (<span class="kbd">I</span>) and the end after the round (<span class="kbd">O</span>). Start scoring plays from the trim start. Press <span class="kbd">Enter</span> at exit, then at each scoring formation.';
   else hint='Check busts replays the round from just before exit; mark each busted point with <span class="kbd">Enter</span>. Re-score clears points and busts (scrub first to change the start).';
-  $('startHint').innerHTML=hint;
+
   // head + tiles
   const R=r?`R${roundNo(r)}`:'';
   $('scoreTitle').textContent = r ? `${R} · ${r.draw?r.draw.toUpperCase():'no draw'}` : 'Round video';
@@ -1286,9 +1396,20 @@ function renderBlocks(){
 }
 $('blkListTable').addEventListener('click',e=>{ const tr=e.target.closest('tr[data-open]'); if(!tr||run) return; selectRound(tr.dataset.open); showTab('s-sheet'); });
 
+/* ---------- draw name (whole set of rounds) ---------- */
+const eventInput=$('eventInput');
+function setEventName(v){
+  eventName=String(v||'').slice(0,80); if(eventInput.value!==eventName) eventInput.value=eventName;
+  const t=$('evTitle'); t.textContent=eventName; t.hidden=!eventName;
+  document.title = eventName ? `${eventName} · FS4 Round Scorer` : 'FS4 Round Scorer';
+  $('sumHead').textContent = eventName ? `Summary · ${eventName}` : 'Summary of all rounds';
+}
+eventInput.addEventListener('input',()=>{ setEventName(eventInput.value); save(); });
+
 /* ---------- init ---------- */
 const st=load();
 openState=st.open||{};
+setEventName(st.eventName||'');
 applyOpen(document);
 rounds=(st.rounds||[]).slice(0,MAX_ROUNDS).map(r=>Object.assign({startPos:null,trimIn:null,trimOut:null,presses:[],busts:[],endReason:null,checked:false,draw:''},r,{file:null,url:null}));
 setSpeedRadio(st.speed||1);
