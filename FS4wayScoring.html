@@ -61,6 +61,12 @@ input.txt:disabled{opacity:.6}
 .seg input:checked+label{background:var(--accent);color:var(--panel)}
 .seg input:focus-visible+label{outline:2px solid var(--accent);outline-offset:-3px}
 .hint{font-size:.82rem;color:var(--muted);margin:0}
+.raildrop{border:2px dashed var(--line);border-radius:6px;padding:14px 10px;text-align:center;cursor:pointer;display:flex;flex-direction:column;gap:2px;background:var(--bg);transition:border-color .12s,background .12s}
+.raildrop strong{font-family:var(--f-display);font-weight:600;font-size:.95rem}
+.raildrop span{font-size:.78rem;color:var(--muted)}
+.raildrop:hover,.raildrop:focus-visible{border-color:var(--accent);outline:none}
+body.dragging .raildrop{border-color:var(--accent);background:var(--accent-soft)}
+body.dragging .raildrop.hot{border-style:solid}
 .btn{border:1px solid var(--line);background:var(--panel);border-radius:5px;padding:8px 12px;cursor:pointer;font-family:var(--f-display);font-weight:600;font-size:.9rem}
 .btn:hover{background:var(--accent-soft)}
 .btn.primary{background:var(--accent);border-color:var(--accent);color:var(--panel);font-size:1rem;padding:11px 14px}
@@ -146,8 +152,11 @@ tr.page-sep td{border-top:1px solid var(--line)}
     <details class="rg" open data-sec="rail-video">
       <summary>Video</summary>
       <div class="rg-body">
+        <div class="raildrop" id="browseBtn" role="button" tabindex="0" aria-label="Drop a video file here or click to choose one">
+          <strong>Drop video file here</strong>
+          <span>or click to choose · you can also drop it anywhere on the page</span>
+        </div>
         <div id="fileName" class="hint">No video loaded.</div>
-        <button class="btn small" id="browseBtn" type="button">Choose video file…</button>
         <input type="file" id="fileInput" accept="video/*" hidden>
       </div>
     </details>
@@ -388,14 +397,19 @@ video.addEventListener('loadedmetadata',()=>{
 video.addEventListener('error',()=>{ setScoreAlert(`The browser can't play “${esc(fileLabel)}”. Try converting it to MP4 (H.264).`); videoLoaded=false; video.hidden=true; drop.hidden=false; renderAll(); });
 video.addEventListener('ratechange',()=>{ if(Math.abs(video.playbackRate-speed)>1e-6) video.playbackRate=speed; });
 
-$('browseBtn').addEventListener('click',()=>$('fileInput').click());
+const railDrop=$('browseBtn');
+railDrop.addEventListener('click',()=>$('fileInput').click());
+railDrop.addEventListener('keydown',e=>{ if(e.key===' '||(e.key==='Enter'&&S.phase!=='armed'&&S.phase!=='running')){ e.preventDefault(); $('fileInput').click(); } });
 drop.addEventListener('click',()=>$('fileInput').click());
 $('fileInput').addEventListener('change',e=>{ loadFile(e.target.files[0]); e.target.value=''; });
 let dragDepth=0;
-window.addEventListener('dragenter',e=>{ e.preventDefault(); dragDepth++; stage.classList.add('dragover'); });
-window.addEventListener('dragleave',e=>{ dragDepth=Math.max(0,dragDepth-1); if(!dragDepth) stage.classList.remove('dragover'); });
-window.addEventListener('dragover',e=>{ e.preventDefault(); e.dataTransfer.dropEffect='copy'; });
-window.addEventListener('drop',e=>{ e.preventDefault(); dragDepth=0; stage.classList.remove('dragover');
+const isFileDrag=e=>e.dataTransfer && [...(e.dataTransfer.types||[])].includes('Files');
+function dragOff(){ dragDepth=0; stage.classList.remove('dragover'); document.body.classList.remove('dragging'); railDrop.classList.remove('hot'); }
+window.addEventListener('dragenter',e=>{ if(!isFileDrag(e)) return; e.preventDefault(); dragDepth++; stage.classList.add('dragover'); document.body.classList.add('dragging'); });
+window.addEventListener('dragleave',e=>{ if(!isFileDrag(e)) return; dragDepth=Math.max(0,dragDepth-1); if(!dragDepth) dragOff(); });
+window.addEventListener('dragover',e=>{ if(!isFileDrag(e)) return; e.preventDefault(); e.dataTransfer.dropEffect='copy'; railDrop.classList.toggle('hot', railDrop.contains(e.target)); });
+window.addEventListener('dragend',dragOff);
+window.addEventListener('drop',e=>{ e.preventDefault(); dragOff();
   if(S.phase==='armed'||S.phase==='running'){ setScoreAlert('Finish or restart the current scoring before loading another video.'); return; }
   const f=e.dataTransfer.files&&e.dataTransfer.files[0]; loadFile(f); });
 

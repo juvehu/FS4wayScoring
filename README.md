@@ -4,8 +4,8 @@ A single-file HTML tool for scoring one round of 4-way formation skydiving from 
 
 ## Use
 
-1. Open `index.html` in a desktop browser (Chrome, Edge, Firefox or Safari).
-2. Drag and drop a round video onto the page. It plays locally; nothing is uploaded.
+1. Open `FS4wayScoring.html` in a desktop browser (Chrome, Edge, Firefox or Safari).
+2. Drag and drop a round video onto the drop box (or anywhere on the page), or click the box to choose the file. It plays locally; nothing is uploaded.
 3. Type the draw, e.g. `11-A-B-2`. Randoms are A–Q (no I), blocks 1–22, checked against the FAI 2025 4-way dive pool.
 4. Pick the playback speed (1×, 0.75×, 0.5×, 0.25×).
 5. Scrub the video to just before exit and press **Start scoring**.
